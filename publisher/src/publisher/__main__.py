@@ -35,14 +35,19 @@ class Settings(BaseModel):
     ports: dict[str, Port]
 
 
-def build(settings: Settings, database_url: str) -> Publisher:
+def build(
+    settings: Settings, database_url: str, database_password: str | None
+) -> Publisher:
     if (
         missing := {p.character for p in positions(settings.greeting)}
         - settings.ports.keys()
     ):
         raise SystemExit(f"No Supplier fills these Ports: {', '.join(sorted(missing))}")
     connection = Connection[DictRow].connect(
-        database_url, autocommit=True, row_factory=dict_row
+        database_url,
+        password=database_password,
+        autocommit=True,
+        row_factory=dict_row,
     )
     checkpointer = PostgresSaver(connection)
     checkpointer.setup()
@@ -72,7 +77,9 @@ def main() -> None:
     args = parser.parse_args()
 
     settings = Settings.model_validate(tomllib.loads(args.config.read_text()))
-    publisher = build(settings, os.environ["DATABASE_URL"])
+    password_file = os.environ.get("DATABASE_PASSWORD_FILE")
+    password = Path(password_file).read_text().strip() if password_file else None
+    publisher = build(settings, os.environ["DATABASE_URL"], password)
     if args.command == "order":
         publisher.submit(args.positions or None)
     else:

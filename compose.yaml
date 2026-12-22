@@ -1,0 +1,170 @@
+# Runs the Corporation locally. `mise run up` starts it and publishes the Greeting.
+#
+# The Publisher shares a separate network with each of the others, so they cannot reach each
+# other. The networks belong to Ports, not Suppliers: to swap a Supplier, run the new one on
+# its Port's network and change ports.toml. Nothing about the Publisher changes.
+name: hello-world
+
+x-python-silo: &python-silo
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/openapi.json")
+    start_period: 30s
+    start_interval: 1s
+
+x-stand-in: &stand-in
+  <<: *python-silo
+  image: hello-world/stand-in
+  build:
+    context: .
+    args:
+      SILO: stand-in
+  command: uvicorn stand_in:create_app --factory --host 0.0.0.0 --log-level warning
+
+services:
+  # Not a server: `mise run up` runs its `order` and `work` commands.
+  publisher:
+    profiles: [publisher]
+    image: hello-world/publisher
+    build:
+      context: .
+      args:
+        SILO: publisher
+    entrypoint: [python, -m, publisher, --config, /ports.toml]
+    environment:
+      DATABASE_URL: postgresql://postgres@database/postgres
+      DATABASE_PASSWORD_FILE: /run/secrets/database_password
+    secrets: [database_password]
+    configs:
+      - source: ports
+        target: /ports.toml
+    volumes:
+      - site:/site
+    networks:
+      - database
+      - qa
+      - port-h
+      - port-e
+      - port-l
+      - port-o
+      - port-w
+      - port-r
+      - port-d
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/database_password
+    secrets: [database_password]
+    volumes:
+      - database:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      # Over TCP, because the temporary server used for first-time setup has only a socket.
+      test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, postgres]
+      start_period: 60s
+      start_interval: 1s
+
+  qa:
+    <<: *python-silo
+    image: hello-world/qa
+    build:
+      context: .
+      args:
+        SILO: qa
+    command: uvicorn qa.app:app --host 0.0.0.0 --log-level warning
+    networks: [qa]
+
+  stand-in-h:
+    <<: *stand-in
+    environment:
+      CHARACTER: H
+    networks: [port-h]
+
+  stand-in-e:
+    <<: *stand-in
+    environment:
+      CHARACTER: e
+    networks: [port-e]
+
+  stand-in-l:
+    <<: *stand-in
+    environment:
+      CHARACTER: l
+    networks: [port-l]
+
+  stand-in-o:
+    <<: *stand-in
+    environment:
+      CHARACTER: o
+    networks: [port-o]
+
+  stand-in-w:
+    <<: *stand-in
+    environment:
+      CHARACTER: W
+    networks: [port-w]
+
+  stand-in-r:
+    <<: *stand-in
+    environment:
+      CHARACTER: r
+    networks: [port-r]
+
+  stand-in-d:
+    <<: *stand-in
+    environment:
+      CHARACTER: d
+    networks: [port-d]
+
+  # Static files only. It shares no network with the machinery that makes them (ADR 0004).
+  page:
+    image: hello-world/page
+    build:
+      context: .
+      dockerfile: page/Dockerfile
+    ports:
+      - 127.0.0.1:8080:8080
+    volumes:
+      - site:/usr/share/nginx/html/data:ro
+    networks: [page]
+
+# Internal networks have no route to the internet.
+networks:
+  database:
+    internal: true
+  qa:
+    internal: true
+  port-h:
+    internal: true
+  port-e:
+    internal: true
+  port-l:
+    internal: true
+  port-o:
+    internal: true
+  port-w:
+    internal: true
+  port-r:
+    internal: true
+  port-d:
+    internal: true
+  page:
+
+volumes:
+  database:
+  site:
+
+configs:
+  ports:
+    file: ports.toml
+
+secrets:
+  database_password:
+    file: secrets/database_password

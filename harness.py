@@ -1,7 +1,6 @@
-"""Runs every Silo on this machine: `uv run dev.py`. The end-to-end test uses it too."""
+"""Runs Silos as plain processes, so the tests need no Docker. `mise run up` uses Compose."""
 
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -24,12 +23,11 @@ LOGS = ROOT / ".dev"
 
 @contextmanager
 def postgres(data: Path, port: int) -> Iterator[str]:
-    """A private Postgres whose files live in `data`. Yields its URL."""
-    if not (data / "PG_VERSION").exists():
-        options = ["-U", "postgres", "--auth=trust", "--locale=C", "--encoding=UTF8"]
-        subprocess.run(
-            ["initdb", "-D", data, *options], check=True, stdout=subprocess.DEVNULL
-        )
+    """A private Postgres that keeps its files in `data`, an empty folder. Yields its URL."""
+    options = ["-U", "postgres", "--auth=trust", "--locale=C", "--encoding=UTF8"]
+    subprocess.run(
+        ["initdb", "-D", data, *options], check=True, stdout=subprocess.DEVNULL
+    )
     settings = ["-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories="]
     # Without a locale, Postgres refuses to start on macOS.
     with _running(
@@ -95,20 +93,3 @@ def publisher(config: Path, database_url: str, *arguments: str) -> None:
     subprocess.run(
         command, check=True, env={**os.environ, "DATABASE_URL": database_url}
     )
-
-
-if __name__ == "__main__":
-    signal.signal(
-        signal.SIGTERM, lambda *_: sys.exit()
-    )  # so that every Silo is stopped too
-    config = ROOT / "ports.toml"
-    with postgres(ROOT / ".dev/postgres", 54329) as database_url, silos(config):
-        publisher(config, database_url, "order")
-        publisher(config, database_url, "work")
-        print("The Greeting is published. Press Ctrl-C to stop.")
-        page = ROOT / "page"
-        with (
-            _running([page / "node_modules/.bin/vite", page]),
-            suppress(KeyboardInterrupt),
-        ):
-            signal.pause()

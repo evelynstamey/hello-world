@@ -9,7 +9,8 @@ _.path = ["{{ config_root }}/node_modules/.bin"]
 
 [tasks.install]
 alias = "setup"
-description = "Install dependencies and the git hooks"
+depends = ["secrets"]
+description = "Install dependencies and the git hooks, and create the local secrets"
 run = """
 uv sync
 npm install
@@ -18,9 +19,31 @@ pre-commit install
 install -m 755 scripts/git-hooks/* "$(git rev-parse --git-common-dir)/hooks/"
 """
 
+[tasks.secrets]
+description = "Create the local secrets that are missing"
+run = """
+umask 077
+mkdir -p secrets
+if [ ! -e secrets/database_password ]; then
+  password=$(openssl rand -hex 32)
+  printf %s "$password" > secrets/database_password
+fi
+"""
+
 [tasks.up]
-description = "Publish the Greeting and show it (needs Postgres 17 on the PATH)"
-run = "uv run dev.py"
+description = "Publish the Greeting and show it locally (needs Docker)"
+depends = ["secrets"]
+run = """
+docker compose --profile publisher build
+docker compose up --detach --wait
+docker compose run --rm publisher order
+docker compose run --rm publisher work
+echo "The Greeting is at http://127.0.0.1:8080. Stop everything with: mise run down"
+"""
+
+[tasks.down]
+description = "Stop everything that `up` started, and keep the database"
+run = "docker compose --profile publisher down --remove-orphans"
 
 [tasks.test]
 description = "Run every test and report coverage (needs Postgres 17 on the PATH, and Chrome)"

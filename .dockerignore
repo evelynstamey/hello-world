@@ -1,0 +1,14 @@
+# Nothing enters an image unless it is listed here, so secrets/, private/ and .git cannot.
+*
+!pyproject.toml
+!uv.lock
+!contract
+!publisher
+!qa
+!suppliers
+!page
+**/tests
+**/__pycache__
+**/node_modules
+**/dist
+**/.*

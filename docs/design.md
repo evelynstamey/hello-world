@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. The code skeleton runs: Contract, Contract tests, Publisher, QA's code checks, Stand-ins and a plain page. The rest of the week 1 scaffolding (Docker Compose, Compose secrets, the GitHub repo) is not built yet. Git, Gitleaks, and the commit and push checks are set up.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Nothing from week 2 onward is built yet.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -155,8 +155,11 @@ suppliers/stand-in/   one codebase, run seven times
 page/                 the React page
 scripts/git-hooks/    the push checks, and guards that keep agents off main
 ports.toml            which Supplier fills each Port
-dev.py                runs everything locally without Docker, until compose.yaml exists
 compose.yaml          runs everything locally
+Dockerfile            builds one image for each Python Silo
+page/Dockerfile       builds the page and serves it as static files
+harness.py            runs Silos without Docker, for the tests
+secrets/              local secrets, which git ignores
 docs/
 ```
 
@@ -165,12 +168,18 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 **Running locally**
 
 - Docker Compose runs the Publisher, seven Stand-ins, QA, Postgres and the page. The Stand-ins share one codebase, and a setting tells each container its Character.
+- `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database.
+- The Publisher is a command, not a server, so its container runs only while there is work.
+- Each Port has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route.
+- `ports.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Port's network in `compose.yaml` and change its entry in `ports.toml`.
+- The tests do not use Docker. `harness.py` runs the same Silos as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.
 - The Contract works over web requests, using FastAPI and Pydantic. The shared package is the source, and an OpenAPI specification is generated from it. Contract tests use only web requests, so a Supplier need not use our package.
 - The page uses React, TypeScript and Vite. In week 1 it shows plain images, with real text for screen readers.
 
 **Secrets**
 
-- Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Week 1 has just the database password.
+- Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Week 1 has just the database password, which only Postgres and the Publisher receive.
+- `mise run setup` and `mise run up` create a random password if there is none, and never replace one. Postgres stores it when the database is first created, so a lost password means starting again with `docker compose down --volumes`, which deletes every Order and Letter.
 - From week 3, only the AI Gateway receives the AI key.
 - Gitleaks scans each commit, and GitHub's push protection is turned on.
 

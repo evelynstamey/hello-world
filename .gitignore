@@ -6,7 +6,6 @@ __pycache__/
 .import_linter_cache/
 node_modules/
 page/dist/
-page/public/data/
 .dev/
 secrets/
 
