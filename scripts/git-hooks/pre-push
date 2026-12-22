@@ -1,0 +1,29 @@
+#!/bin/sh
+# Installed by `mise run install`. Run that again after changing this file.
+# pre-commit cannot run these checks: it hides unstaged changes instead of refusing them.
+refuse() {
+  echo "Push refused: $1" >&2
+  exit 1
+}
+
+pushing=""
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # Stop agents (CLAUDECODE=1) from pushing to remote main.
+  if [ "$CLAUDECODE" = "1" ] && [ "$remote_ref" = "refs/heads/main" ]; then
+    refuse "agents may not push to main."
+  fi
+  case "$local_sha" in
+    *[!0]*) ;;
+    *) continue ;; # deleting a remote branch pushes no code
+  esac
+  # The checks read the working tree, so it must hold exactly what is pushed.
+  [ "$(git rev-parse "$local_sha^{commit}")" = "$(git rev-parse HEAD)" ] ||
+    refuse "$local_ref is not what is checked out. Switch to it first."
+  pushing=1
+done
+[ -n "$pushing" ] || exit 0
+
+[ -z "$(git status --porcelain)" ] ||
+  refuse "there are uncommitted files. Commit or stash them first."
+
+exec mise run push-check </dev/null

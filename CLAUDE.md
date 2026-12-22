@@ -11,16 +11,18 @@ A web page that says "Hello World", made by siloed AI Suppliers that a Publisher
 ## Commands
 
 ```sh
-mise run setup    # install dependencies and the commit hook
+mise run setup    # install dependencies and the git hooks
 mise run format   # isort, ruff, prettier
 mise run check    # every commit hook, then Silo boundaries and types
-mise run test     # every test, against a real Postgres
+mise run test     # every test, with a real Postgres and Chrome
 mise run up       # publish the Greeting and show it locally
 ```
 
 - Work is done when `check` and `test` both pass.
 - `check` also formats, so it fails once when it changes a file. Stage the changes and run it again. It always fails on `main`, because of the branch hook.
-- `test` and `up` start their own Postgres, so `initdb` and `postgres` must be on the PATH.
+- A push runs the types, Silo boundaries and every test. It needs a clean working tree with the pushed branch checked out.
+- `test` and `up` start their own Postgres, so `initdb` and `postgres` must be on the PATH. `test` also needs Google Chrome.
+- After changing `scripts/git-hooks/`, run `mise run setup` to install the change.
 - To test one Supplier against the Contract, start it, then run `uv run pytest contract-tests --supplier <url> --character <character>`.
 
 ## Hard rules

@@ -9,8 +9,10 @@ dev = [
     "import-linter",
     "isort>=6.0.1",
     "pre-commit>=4.7.0",
+    "playwright",
     "pyright",
     "pytest>=8.4.1",
+    "pytest-cov",
     "ruff>=0.12.9",
 ]
 
@@ -28,6 +30,16 @@ stand-in = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["qa/tests", "publisher/tests", "tests"]
+
+[tool.coverage.run]
+source_pkgs = ["contract", "publisher", "qa", "stand_in"]
+patch = ["subprocess"] # the end-to-end tests run each Silo in its own process
+sigterm = true
+# No single process runs every Silo.
+disable_warnings = ["module-not-imported", "no-data-collected"]
+
+[tool.coverage.report]
+skip_covered = true
 
 [tool.isort]
 profile = "black"

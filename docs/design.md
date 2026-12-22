@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. The code skeleton runs: Contract, Contract tests, Publisher, QA's code checks, Stand-ins and a plain page. The rest of the week 1 scaffolding (Docker Compose, Compose secrets, the push checks, the GitHub repo) is not built yet. Git, the commit hook and Gitleaks are set up.
+**Status:** design settled. The code skeleton runs: Contract, Contract tests, Publisher, QA's code checks, Stand-ins and a plain page. The rest of the week 1 scaffolding (Docker Compose, Compose secrets, the GitHub repo) is not built yet. Git, Gitleaks, and the commit and push checks are set up.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -153,6 +153,7 @@ publisher/            the LangGraph Publisher
 qa/                   checks on each Letter
 suppliers/stand-in/   one codebase, run seven times
 page/                 the React page
+scripts/git-hooks/    the push checks, and guards that keep agents off main
 ports.toml            which Supplier fills each Port
 dev.py                runs everything locally without Docker, until compose.yaml exists
 compose.yaml          runs everything locally

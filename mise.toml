@@ -9,12 +9,13 @@ _.path = ["{{ config_root }}/node_modules/.bin"]
 
 [tasks.install]
 alias = "setup"
-description = "Install dependencies and the commit hook"
+description = "Install dependencies and the git hooks"
 run = """
 uv sync
 npm install
 npm install --prefix page
 pre-commit install
+install -m 755 scripts/git-hooks/* "$(git rev-parse --git-common-dir)/hooks/"
 """
 
 [tasks.up]
@@ -22,8 +23,19 @@ description = "Publish the Greeting and show it (needs Postgres 17 on the PATH)"
 run = "uv run dev.py"
 
 [tasks.test]
-description = "Run tests"
-run = "pytest"
+description = "Run every test and report coverage (needs Postgres 17 on the PATH, and Chrome)"
+depends = ["test-silos", "test-end-to-end"]
+run = "coverage combine --quiet .coverage-silos .coverage-end-to-end && coverage report"
+
+[tasks.test-silos]
+description = "Test each Silo alone"
+env = { COVERAGE_FILE = ".coverage-silos" }
+run = "pytest -q --cov --cov-report= publisher/tests qa/tests"
+
+[tasks.test-end-to-end]
+description = "Test every Silo and the page together"
+env = { COVERAGE_FILE = ".coverage-end-to-end" }
+run = "pytest -q --cov --cov-report= tests"
 
 [tasks.format]
 description = "Format the code"
@@ -41,12 +53,24 @@ prettier . --write
 
 [tasks.check]
 description = "Run all pre-commit hooks on every file, then check Silo boundaries and types"
-run = [
-  "pre-commit run --all-files",
-  "lint-imports",
-  "pyright",
-  "npm run check --prefix page",
-]
+run = ["pre-commit run --all-files", "mise run static"]
+
+[tasks.push-check]
+description = "What the push hook runs: Silo boundaries, types and tests, all at once"
+depends = ["static", "test"]
+
+[tasks.static]
+description = "Check Silo boundaries and types"
+depends = ["boundaries", "types", "types-page"]
+
+[tasks.boundaries]
+run = "lint-imports"
+
+[tasks.types]
+run = "pyright"
+
+[tasks.types-page]
+run = "npm run check --prefix page"
 
 [tasks.info]
 description = "Print project information"
