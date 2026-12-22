@@ -14,29 +14,29 @@ import pytest
 from playwright.sync_api import expect
 from playwright.sync_api import sync_playwright
 
-import dev
+import harness
 
 
 @pytest.fixture(scope="module")
 def config(tmp_path_factory, free_port):
     """The real ports.toml, moved to free ports and a temporary site."""
     directory = tmp_path_factory.mktemp("corporation")
-    text = (dev.ROOT / "ports.toml").read_text()
+    text = (harness.ROOT / "ports.toml").read_text()
     settings = tomllib.loads(text)
     for url in [settings["qa"], *(port["url"] for port in settings["ports"].values())]:
         text = text.replace(url, f"http://127.0.0.1:{free_port()}")
     text = text.replace(settings["publish_to"], str(directory / "site"))
     path = directory / "ports.toml"
     path.write_text(text)
-    with dev.silos(path):
+    with harness.silos(path):
         yield path
 
 
 @pytest.fixture(scope="module")
 def site(config, database_url):
     """What the Publisher ships for one Bulk Order."""
-    dev.publisher(config, database_url, "order")
-    dev.publisher(config, database_url, "work")
+    harness.publisher(config, database_url, "order")
+    harness.publisher(config, database_url, "work")
     return config.parent / "site"
 
 
@@ -44,11 +44,9 @@ def site(config, database_url):
 def page_url(site, tmp_path_factory):
     """The built page, served as static files with the published Greeting."""
     built = tmp_path_factory.mktemp("page")
-    page = dev.ROOT / "page"
+    page = harness.ROOT / "page"
     vite = [page / "node_modules/.bin/vite", "build", page, "--outDir", built]
     subprocess.run([*vite, "--emptyOutDir", "--logLevel", "warn"], check=True)
-    # Vite also copies whatever `mise run up` last published here. Do not test that.
-    shutil.rmtree(built / "data", ignore_errors=True)
     shutil.copytree(site, built / "data")
     handler = partial(SimpleHTTPRequestHandler, directory=built)
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
@@ -88,7 +86,7 @@ def test_stand_ins_honor_the_contract(config):
         character: subprocess.Popen(
             [sys.executable, "-m", "pytest", "-q", "contract-tests"]
             + ["--supplier", port["url"], "--character", character],
-            cwd=dev.ROOT,
+            cwd=harness.ROOT,
         )
         for character, port in tomllib.loads(config.read_text())["ports"].items()
     }

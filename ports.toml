@@ -1,40 +1,41 @@
 # Which Supplier fills each Port. To swap one, change its entry here and nothing else.
+# The addresses are the ones that containers use (compose.yaml).
 greeting = "Hello World"
-publish_to = "page/public/data"
+publish_to = "/site"
 order_attempts = 3
-qa = "http://127.0.0.1:8100"
+qa = "http://qa:8000"
 
 [ports.H]
 supplier = "stand-in"
-url = "http://127.0.0.1:8101"
+url = "http://stand-in-h:8000"
 time_limit = 60
 
 [ports.e]
 supplier = "stand-in"
-url = "http://127.0.0.1:8102"
+url = "http://stand-in-e:8000"
 time_limit = 60
 
 [ports.l]
 supplier = "stand-in"
-url = "http://127.0.0.1:8103"
+url = "http://stand-in-l:8000"
 time_limit = 60
 
 [ports.o]
 supplier = "stand-in"
-url = "http://127.0.0.1:8104"
+url = "http://stand-in-o:8000"
 time_limit = 60
 
 [ports.W]
 supplier = "stand-in"
-url = "http://127.0.0.1:8105"
+url = "http://stand-in-w:8000"
 time_limit = 60
 
 [ports.r]
 supplier = "stand-in"
-url = "http://127.0.0.1:8106"
+url = "http://stand-in-r:8000"
 time_limit = 60
 
 [ports.d]
 supplier = "stand-in"
-url = "http://127.0.0.1:8107"
+url = "http://stand-in-d:8000"
 time_limit = 60

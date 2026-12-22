@@ -2,7 +2,7 @@ import socket
 
 import pytest
 
-import dev
+import harness
 
 
 @pytest.fixture(scope="session")
@@ -17,5 +17,5 @@ def free_port():
 
 @pytest.fixture(scope="session")
 def database_url(tmp_path_factory, free_port):
-    with dev.postgres(tmp_path_factory.mktemp("postgres"), free_port()) as url:
+    with harness.postgres(tmp_path_factory.mktemp("postgres"), free_port()) as url:
         yield url
