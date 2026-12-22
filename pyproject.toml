@@ -1,0 +1,79 @@
+[project]
+name = "hello-world-corporation"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = ["contract[serve]", "publisher", "qa", "stand-in"]
+
+[dependency-groups]
+dev = [
+    "import-linter",
+    "isort>=6.0.1",
+    "pre-commit>=4.7.0",
+    "pyright",
+    "pytest>=8.4.1",
+    "ruff>=0.12.9",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["contract", "publisher", "qa", "suppliers/*"]
+
+[tool.uv.sources]
+contract = { workspace = true }
+publisher = { workspace = true }
+qa = { workspace = true }
+stand-in = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["qa/tests", "publisher/tests", "tests"]
+
+[tool.isort]
+profile = "black"
+force_single_line = true
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+# ruff 0.12's defaults. Newer defaults sort imports, which fights isort.
+select = ["E4", "E7", "E9", "F"]
+
+[tool.pyright]
+include = ["contract", "publisher", "qa", "suppliers", "contract-tests", "tests", "dev.py"]
+strict = ["contract"]
+venvPath = "."
+venv = ".venv"
+
+[tool.importlinter]
+root_packages = ["contract", "publisher", "qa", "stand_in"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Silos share only the Contract"
+type = "independence"
+modules = ["publisher", "qa", "stand_in"]
+
+[[tool.importlinter.contracts]]
+name = "The Contract knows no Silo"
+type = "forbidden"
+source_modules = ["contract"]
+forbidden_modules = ["publisher", "qa", "stand_in"]
+
+[[tool.importlinter.contracts]]
+name = "Publisher layers point inward"
+type = "layers"
+containers = ["publisher"]
+layers = [
+    "__main__",
+    "publisher",
+    "fulfilment | ledger | site | silos",
+    "orders",
+]
+
+[[tool.importlinter.contracts]]
+name = "Business rules touch no infrastructure"
+type = "forbidden"
+source_modules = ["publisher.orders", "qa.inspection"]
+forbidden_modules = ["fastapi", "httpx", "langgraph", "psycopg"]

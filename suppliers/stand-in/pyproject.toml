@@ -1,0 +1,12 @@
+[project]
+name = "stand-in"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = ["contract[serve]"]
+
+[tool.uv.sources]
+contract = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"

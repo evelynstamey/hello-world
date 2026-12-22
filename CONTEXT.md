@@ -1,0 +1,127 @@
+# The Hello World Corporation
+
+A heavily siloed fictional enterprise, staffed by AI agents, whose flagship product is a web page that says "Hello World".
+
+## Language
+
+Some entries have a supply chain synonym. Use it only to explain an idea. Use the main term in documents, code and tests.
+
+**Corporation**:
+The fictional enterprise as a whole, including every agent that works for it.
+_Supply chain_: Manufacturer
+_Avoid_: Company, org, system
+
+**Greeting**:
+The phrase that Visitors see. It sets the Positions and their Characters. "Hello World" is the first and "Goodbye World" is the second.
+_Supply chain_: Bill of materials
+_Avoid_: Page, output, message
+
+**Character**:
+One distinct symbol that a Greeting uses. "Hello World" has seven: H, e, l, o, W, r and d.
+_Supply chain_: Part number
+_Avoid_: Distinct letter, symbol, glyph
+
+**Position**:
+One place in the Greeting. One Current Letter fills it. "Hello World" has ten, and three of them use the Character "l".
+_Supply chain_: Reference designator (the place where one part goes)
+_Avoid_: Place, index, slot
+
+**Letter**:
+One item that a Supplier makes for one Position. Each Letter shows one Character and belongs to one Order.
+_Supply chain_: Part
+_Avoid_: Glyph, component
+
+**Silo**:
+A part of the Corporation that works alone. It shares only the Contract with the other parts.
+_Avoid_: Department, team, module
+
+**Supplier**:
+A Silo that makes Letters for exactly one Character by its own peculiar method. It can use one agent, many agents or no AI. Any Supplier can be swapped for another that honors the same Contract.
+_Supply chain_: Single-source supplier
+_Avoid_: Vendor, provider, department
+
+**Contract**:
+What every Supplier must deliver, however it works: the Character, its drawing, evidence of how it was made, and the time and Supplier Rounds it used.
+_Supply chain_: Purchase specification
+_Avoid_: Interface, schema, API
+
+**Procurement Stats**:
+The measured cost of making one Letter: tokens, money, time, Order Attempts and Supplier Rounds. The AI Gateway records tokens and money, the Publisher counts Order Attempts, and the Supplier reports time and Supplier Rounds.
+_Supply chain_: Landed cost
+_Avoid_: Metrics, usage
+
+**Order**:
+A request to the Publisher for one new Letter in one Position. It succeeds or fails without affecting any other Order.
+_Supply chain_: Work order
+_Avoid_: Run, job, request
+
+**Bulk Order**:
+The set of Orders that the daily schedule submits together, one for each Position. The Publisher handles each one separately.
+_Supply chain_: Scheduled replenishment order
+_Avoid_: Daily run, refresh
+
+**Replacement Order**:
+An ad hoc Order for a new Letter in one Position. Only the Owner can submit it.
+_Supply chain_: Rush order, expedited order
+_Avoid_: Replacement, web order, regeneration
+
+**Order Attempt**:
+One try to get a Letter from a Supplier for an Order. It ends with a Letter or a failure.
+_Supply chain_: Purchase order
+_Avoid_: Attempt, try, retry
+
+**Supplier Round**:
+One cycle of work in a Supplier during an Order Attempt, such as one draw from the hat or one question to the pirate.
+_Supply chain_: Production cycle
+_Avoid_: Attempt, iteration, loop
+
+**AI Gateway**:
+The only route from the Corporation to AI, and the only source of token and money figures.
+_Avoid_: Proxy, AI service
+
+**Port**:
+The Publisher's opening for one Character, always filled by exactly one Supplier. "Hello World" needs seven.
+_Supply chain_: Source list entry
+_Avoid_: Slot, socket, plugin
+
+**Stand-in**:
+The plain default Supplier that fills a Port until a real one is plugged in.
+_Supply chain_: Interim supplier
+_Avoid_: Mock, stub, placeholder
+
+**QA**:
+The independent role that approves or rejects each Letter a Supplier delivers. Only QA can reject a Letter, and one reason is a delivery that does not obey the Contract.
+_Supply chain_: Incoming inspection
+_Avoid_: Reviewer, validator
+
+**Approved Letter**:
+A Letter that has passed QA. It becomes the Current Letter unless its Position already has one from a newer Order.
+_Supply chain_: Accepted part
+_Avoid_: Cached letter, fallback
+
+**Current Letter**:
+The Approved Letter that Visitors see in a Position. It stays until an Approved Letter from a newer Order replaces it, so a failed Order changes nothing.
+_Supply chain_: Installed part
+_Avoid_: Live letter, latest letter, edition
+
+**Publisher**:
+The agent responsible for filling every Position and publishing the Greeting. It is the only role accountable for more than its own Silo, but it cannot change a QA verdict.
+_Supply chain_: Prime contractor
+_Avoid_: Orchestrator, release agent, assembler
+
+**Trapdoor**:
+A hidden way for a Visitor to get from the Greeting to the machinery behind it, without changing how the Greeting looks.
+_Avoid_: Easter egg, about link
+
+**Provenance Record**:
+The history of how one Current Letter came to be, combining recorded facts with pre-written jokes.
+_Supply chain_: Chain-of-custody record
+_Avoid_: Trace, log, audit entry
+
+**Owner**:
+The human who runs the Corporation, and the only person who can submit a Replacement Order.
+_Avoid_: Admin, user
+
+**Visitor**:
+Anyone viewing the Greeting. A Visitor can read Provenance Records but cannot change anything.
+_Avoid_: User, customer

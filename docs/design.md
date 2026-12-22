@@ -1,0 +1,208 @@
+# The Hello World Corporation: design and build plan
+
+**Status:** design settled. The code skeleton runs: Contract, Contract tests, Publisher, QA's code checks, Stand-ins and a plain page. The rest of the week 1 scaffolding (Docker Compose, Compose secrets, the push checks, the GitHub repo) is not built yet. Git, the commit hook and Gitleaks are set up.
+
+Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
+
+## The idea
+
+A web page says "Hello World" in large colorful letters. Behind it, seven siloed AI Suppliers each make the Letters for one Character by an absurd method, and a Publisher who controls none of them has to ship the result.
+
+The product is a joke and the engineering is not. Everyone knows the right answer to "Hello World", so any failure is clearly the platform's fault.
+
+## What people see
+
+- **The Greeting:** ten colorful Letters and nothing else.
+- **The Trapdoor:** clicking a Letter opens its Provenance Record. The browser console prints a short memo from the Corporation linking to the repo.
+- **The Provenance Record:** recorded facts (Supplier, Order, Order Attempts, Supplier Rounds, QA rejections, tokens, cost, time) plus pre-written jokes chosen by code. No AI-written text appears in it.
+- **The Replacement Order button:** shown only to the logged-in Owner. Visitors never see it and can never submit an Order.
+
+## How it works
+
+```mermaid
+flowchart LR
+    T[Daily schedule] -->|Bulk Order| P[Publisher]
+    O[Owner] -->|Replacement Order| P
+    P -->|Order Attempt| S[Suppliers, one per Port]
+    S -->|Letter, evidence, time, Supplier Rounds| P
+    P --> Q[QA]
+    Q -->|approve or reject| P
+    P -->|publish Current Letters| W[Static page and records]
+    S --> G[AI Gateway]
+    Q --> G
+    P --> G
+    S --> R[Sandbox runner]
+    V[Visitor] --> W
+```
+
+| Part | Job |
+|---|---|
+| **Publisher** | Gets one Letter for each Order, sends it to QA and handles failures. When a Current Letter changes, publishes the Greeting as data for the page to display. Built with LangGraph. |
+| **Suppliers** | One service per Character, in plain Python, all meeting the same Contract. |
+| **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then checks that it is readable (from week 3). |
+| **AI Gateway** | The only part holding the AI key. It identifies the caller, records tokens and cost, and enforces spending limits. |
+| **Sandbox runner** | The only part allowed to start containers. It runs AI-written code and returns the output. |
+| **Page** | A static React site. Displays the Current Letters and their Provenance Records. |
+| **Database** | Postgres. Holds Orders, Order Attempts, QA verdicts, costs, Approved Letters, and which one is the Current Letter in each Position. Provenance Records are built from it. |
+
+### The Contract
+
+The Publisher starts an Order Attempt and gets back its number, then checks for the result. Nothing assumes a quick answer, because "d" works only at night. Every delivery contains:
+
+1. The Character
+2. A colorful SVG drawing
+3. Evidence of how it was made
+4. The time and Supplier Rounds it used
+
+The other Procurement Stats are not part of the delivery. The AI Gateway records tokens and cost, and the Publisher counts Order Attempts.
+
+**To swap a Supplier:** build a service that passes the Contract tests, then change which Supplier fills that Port in a configuration file. The Publisher's code does not change.
+
+### The Suppliers
+
+| Port | Method | Main risk | Safeguard |
+|---|---|---|---|
+| **H** | An engineer agent writes code that draws an H | Unsafe code | Sandbox |
+| **e** | A statistician agent writes code to find the most common letter in a public-domain novel | Unsafe or wrong code | Sandbox, QA |
+| **l** | Summarizes the Wikipedia page for "L" in one letter | Prompt injection from the page | Page treated as data; answer limited to one character; access to Wikipedia only |
+| **o** | One agent draws a circle; another certifies whether it is an "o", a zero or a circle | The judge is wrong | Labeled test set |
+| **W** | Draws letters from a hat, asking "is this the letter W?" until the answer is yes | Endless spending | Maximum 100 draws |
+| **r** | Interviews a pirate who insists on "the C" | The conversation never ends | Turn limit |
+| **d** | Accepts only correctly completed forms, through MCP tools, and works only at night | Long waits | Saved state; the Publisher resumes later |
+
+The hat needs 26 draws on average. With a limit of 100 it will still fail about 2% of the time, which gives the failure rules regular, honest exercise.
+
+Each Bulk Order needs three Letters for "l" and two for "o", so one bad Supplier can affect several Positions.
+
+### Publishing
+
+A Bulk Order is one Order for each Position, and no Order waits for another ([ADR 0006](adr/0006-publish-each-letter-independently.md)).
+
+1. When QA approves a Letter, it becomes the Current Letter unless its Position already has one from a newer Order.
+2. When a Current Letter changes, the Publisher rebuilds the static files from all the Current Letters in the database. Rebuilds run one at a time, so an older one cannot overwrite a newer one.
+3. A new Greeting is not published until every Position has a Current Letter. This is the only time that one Position waits for another.
+
+### When things go wrong
+
+1. QA rejects a Letter. AI decides whether to start another Order Attempt with feedback or give up. Code caps the number of Order Attempts.
+2. Every Order Attempt has a time limit. Passing it counts as a failure, so a Supplier that never answers cannot hold an Order open forever.
+3. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
+4. If the budget is spent, all AI calls stop. The Greeting stays up.
+
+### When Orders overlap
+
+An Order for "d" can wait until night. The Owner can submit a Replacement Order for the same Position during that time.
+
+1. For each Position, the Approved Letter from the newest Order is the Current Letter. The time when the Owner or the schedule submits the Order sets its age. The time of QA approval does not.
+2. Each Letter records the Order that it came from, and the Provenance Record shows it.
+3. The next Bulk Order is newer, so its Approved Letters replace those from earlier Replacement Orders.
+
+In supply chain terms, rule 1 is **revision control**, rule 2 is **pegging**, and "d" is a **long-lead item**.
+
+### Security
+
+- Each Supplier has its own container, identity and spending limit, and cannot reach other Suppliers.
+- Suppliers never hold the AI key and cannot start containers.
+- Sandboxed code gets no internet, no credentials, a read-only filesystem, and limits on time, memory and processes. Its container is destroyed afterward.
+- Drawings are cleaned and displayed only as images or image textures, so they cannot run scripts on the page. Cleaning must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
+- The server checks the Owner's login on every Replacement Order. Hiding the button is not the protection.
+
+### Budget: $50 a month
+
+- **AI: capped at $30.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers development, evals and any Supplier that needs a stronger model.
+- **Hosting: $20.** One small server plus static hosting. The provider's price must be checked before choosing.
+- **Backstop:** buy AI credits in small amounts with automatic reload turned off.
+
+## How we prove it works
+
+1. **Contract tests** every Supplier must pass before filling a Port.
+2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand when a prompt or model changes, because they cost money.
+3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Greeting must survive each one.
+4. **Goodbye World:** a second Greeting that reuses e, l, o, W, r and d and adds only G, b and y as Stand-ins. Success means no changes to the Publisher's code.
+
+## Six-week plan
+
+Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with something that works.
+
+| Week | Build | Done when |
+|---|---|---|
+| **1** | **First, scaffolding:** prepare the repo for development. **Then:** Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins, a plain page with Provenance Records | The repo is ready to develop in, and "Hello World" ships on your laptop with no AI |
+| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Greeting is public and updates daily |
+| **3** | AI Gateway with spending cap; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the cap is shown to work |
+| **4** | Sandbox runner; **H** and **e** | AI-written code runs, and escape attempts fail |
+| **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
+| **6** | Sabotage drills, Goodbye World, README and demo video; **r**, then one GPU effect on the page, if time allows | The project is ready to show to other people |
+
+**If time runs short,** cut in this order: the GPU effect, then **r**, then **e**, then **o**. Ports without a real Supplier keep Stand-ins. Do not cut the sandbox, the judge tests or **d**, because they are the heart of the project.
+
+Weeks 1, 2 and 5 are the tightest. If scaffolding runs long, finish the Provenance Records in week 2. If week 2 slips, move the Replacement Order button to week 3.
+
+### Week 1 scaffolding
+
+**Repo**
+
+- One public GitHub repo with an MIT licence, public from the first push. Secret scanning must be working before that push.
+- Changes go on short-lived branches and are merged through pull requests.
+- **uv** manages Python 3.13 and its libraries, as one workspace of small projects, so each part installs only what it needs. 3.13 is the newest version LangGraph explicitly lists.
+- **mise** installs the command-line tools, including uv, and runs common tasks such as `mise run setup`, `check`, `test`, `up` and `down`.
+
+```text
+contract/             shared message shapes, generated specification
+contract-tests/       tests any Supplier must pass
+publisher/            the LangGraph Publisher
+qa/                   checks on each Letter
+suppliers/stand-in/   one codebase, run seven times
+page/                 the React page
+ports.toml            which Supplier fills each Port
+dev.py                runs everything locally without Docker, until compose.yaml exists
+compose.yaml          runs everything locally
+docs/
+```
+
+How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modules-with-enforced-layers.md).
+
+**Running locally**
+
+- Docker Compose runs the Publisher, seven Stand-ins, QA, Postgres and the page. The Stand-ins share one codebase, and a setting tells each container its Character.
+- The Contract works over web requests, using FastAPI and Pydantic. The shared package is the source, and an OpenAPI specification is generated from it. Contract tests use only web requests, so a Supplier need not use our package.
+- The page uses React, TypeScript and Vite. In week 1 it shows plain images, with real text for screen readers.
+
+**Secrets**
+
+- Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Week 1 has just the database password.
+- From week 3, only the AI Gateway receives the AI key.
+- Gitleaks scans each commit, and GitHub's push protection is turned on.
+
+**Checks**
+
+| When | What runs |
+|---|---|
+| At commit | Code style, secret scanning |
+| At push | Types, Silo boundaries, and the unit, database, Contract, Publisher recovery, page and end-to-end tests |
+| By hand, from week 3 | Evals |
+
+- **Code style:** copied from an existing repo. Ask the Owner which one when setting this up.
+- **Types:** Pyright, strict for `contract/` and standard elsewhere, plus TypeScript's own checker for the page.
+- **Silo boundaries:** import-linter fails the check if one part imports another's code. Only `contract/` may be shared.
+- **Database tests** use a real Postgres. **Recovery tests** stop the Publisher in the middle of an Order and check that it resumes. **Page tests** include opening the page in a real browser and clicking a Letter.
+- The push check refuses to run with uncommitted files, so it tests what is actually pushed.
+- Coverage is reported but never blocks a push.
+- Checks run on the laptop, not on GitHub. They can therefore be skipped, and they do not prove the code works on the server.
+
+**CLAUDE.md:** about one screen. It points to CONTEXT.md, this document and the ADRs, lists the `mise` commands, and sets the hard rules: use the glossary's terms, never import across Silos, never commit secrets, never skip the push checks, never reopen an ADR without saying so, work on a branch, and ask before committing or pushing.
+
+## Left out on purpose
+
+Kubernetes, AI-written jokes, live updates, Orders from Visitors and a staging environment. Without staging, each deployment gets a quick check of the live site instead.
+
+## To settle during the build
+
+- **Repo layout (week 3):** the folder layout agreed for week 1 is provisional. Revisit it when the first real Suppliers are added.
+- **GitHub Actions (week 2):** decide whether deployment, or running the checks on Linux, justifies it.
+- **Secrets on the server (week 2):** choose how they are stored, alongside the cloud provider.
+- **Test coverage (week 3):** decide whether to set a target once there is real code to judge.
+- **Cloud provider (week 2):** default to the one you already know, if it fits $20 a month.
+- **Tracing tool (week 3):** the database supplies the Provenance Records either way.
+- **Haiku 5.5's eyesight (week 3):** confirm it judges drawings well enough. If not, upgrade QA alone.
+- **Time limits (week 5):** choose one per Supplier. The limit for "d" must allow for a full overnight wait.
+- **The pirate (week 6):** measure how often he gives up "R". If he rarely does, rewrite his instructions.

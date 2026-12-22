@@ -1,0 +1,47 @@
+# Install the git hook once per clone: `uv run pre-commit install`
+# Run every hook on the whole repo: `mise run check`
+# Bump hook versions: `uv run pre-commit autoupdate`
+repos:
+  # General hygiene
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: no-commit-to-branch # never commit to main
+        args: [--branch, main]
+        stages: [pre-commit, pre-push]
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: check-ast
+      - id: debug-statements # leftover breakpoint() / pdb
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  # Secrets
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  # Keep uv.lock in sync with pyproject.toml
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.13.13
+    hooks:
+      - id: uv-lock
+
+  # Formatting: isort, ruff check --fix, ruff format, prettier
+  - repo: local
+    hooks:
+      - id: mise-format
+        name: mise run format
+        entry: mise run format
+        language: system
+        pass_filenames: false
+        always_run: true

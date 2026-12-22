@@ -1,0 +1,40 @@
+# Which Supplier fills each Port. To swap one, change its entry here and nothing else.
+greeting = "Hello World"
+publish_to = "page/public/data"
+order_attempts = 3
+qa = "http://127.0.0.1:8100"
+
+[ports.H]
+supplier = "stand-in"
+url = "http://127.0.0.1:8101"
+time_limit = 60
+
+[ports.e]
+supplier = "stand-in"
+url = "http://127.0.0.1:8102"
+time_limit = 60
+
+[ports.l]
+supplier = "stand-in"
+url = "http://127.0.0.1:8103"
+time_limit = 60
+
+[ports.o]
+supplier = "stand-in"
+url = "http://127.0.0.1:8104"
+time_limit = 60
+
+[ports.W]
+supplier = "stand-in"
+url = "http://127.0.0.1:8105"
+time_limit = 60
+
+[ports.r]
+supplier = "stand-in"
+url = "http://127.0.0.1:8106"
+time_limit = 60
+
+[ports.d]
+supplier = "stand-in"
+url = "http://127.0.0.1:8107"
+time_limit = 60

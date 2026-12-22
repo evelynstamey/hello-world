@@ -1,0 +1,76 @@
+"""Remembers Orders and Letters. Hides Postgres."""
+
+from collections.abc import Iterable
+
+from psycopg import Connection
+from psycopg.rows import DictRow
+from psycopg.rows import class_row
+from psycopg.types.json import Jsonb
+
+from contract import Delivery
+from publisher.orders import Letter
+from publisher.orders import Order
+from publisher.orders import Position
+from publisher.orders import Settled
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS orders (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    greeting     text NOT NULL,
+    position     int NOT NULL,
+    character    text NOT NULL,
+    submitted_at timestamptz NOT NULL DEFAULT now(),
+    settled_at   timestamptz,
+    attempts     jsonb,
+    delivery     jsonb
+)
+"""
+
+
+class Ledger:
+    """Needs an autocommit connection that returns rows as dicts."""
+
+    def __init__(self, connection: Connection[DictRow], greeting: str):
+        self._connection = connection
+        self._greeting = greeting
+        connection.execute(_SCHEMA)
+
+    def submit(self, positions: Iterable[Position]) -> None:
+        with self._connection.transaction():
+            for position in positions:
+                self._connection.execute(
+                    "INSERT INTO orders (greeting, position, character) VALUES (%s, %s, %s)",
+                    (self._greeting, position.index, position.character),
+                )
+
+    def open_orders(self) -> list[Order]:
+        with self._connection.cursor(row_factory=class_row(Order)) as cursor:
+            return cursor.execute(
+                "SELECT id, position, character FROM orders "
+                "WHERE greeting = %s AND settled_at IS NULL ORDER BY id",
+                (self._greeting,),
+            ).fetchall()
+
+    def settle(self, order: Order, settled: Settled) -> None:
+        delivery = settled.delivery and Jsonb(settled.delivery.model_dump())
+        self._connection.execute(
+            "UPDATE orders SET settled_at = now(), attempts = %s, delivery = %s WHERE id = %s",
+            (Jsonb(settled.attempts), delivery, order.id),
+        )
+
+    def current_letters(self) -> list[Letter]:
+        """The Approved Letter from the newest Order in each Position, whenever QA approved it."""
+        rows = self._connection.execute(
+            "SELECT DISTINCT ON (position) id, position, delivery, attempts FROM orders "
+            "WHERE greeting = %s AND delivery IS NOT NULL ORDER BY position, id DESC",
+            (self._greeting,),
+        ).fetchall()
+        return [
+            Letter(
+                row["id"],
+                row["position"],
+                Delivery.model_validate(row["delivery"]),
+                row["attempts"],
+            )
+            for row in rows
+        ]
