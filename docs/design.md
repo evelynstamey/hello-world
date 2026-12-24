@@ -40,21 +40,26 @@ flowchart LR
 | **Publisher** | Gets one Letter for each Order, sends it to QA and handles failures. When a Current Letter changes, publishes the Greeting as data for the page to display. Built with LangGraph. |
 | **Suppliers** | One service per Character, in plain Python, all meeting the same Contract. |
 | **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then checks that it is readable (from week 3). |
-| **AI Gateway** | The only part holding the AI key. It identifies the caller, records tokens and cost, and enforces spending limits. |
+| **AI Gateway** | The only part holding the AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. |
 | **Sandbox runner** | The only part allowed to start containers. It runs AI-written code and returns the output. |
 | **Page** | A static React site. Displays the Current Letters and their Provenance Records. |
 | **Database** | Postgres. Holds Orders, Order Attempts, QA verdicts, costs, Approved Letters, and which one is the Current Letter in each Position. Provenance Records are built from it. |
 
 ### The Contract
 
-The Publisher starts an Order Attempt and gets back its number, then checks for the result. Nothing assumes a quick answer, because "d" works only at night. Every delivery contains:
+The Publisher makes an ID for each Order Attempt, sends it in the request that starts the work, then checks for the result. Nothing assumes a quick answer, because "d" works only at night. Every delivery contains:
 
 1. The Character
 2. A colorful SVG drawing
 3. Evidence of how it was made
 4. The time and Supplier Rounds it used
 
-The other Procurement Stats are not part of the delivery. The AI Gateway records tokens and cost, and the Publisher counts Order Attempts.
+The Order Attempt ID does two jobs ([ADR 0009](adr/0009-publisher-makes-the-order-attempt-id.md)):
+
+- **Cost:** the Supplier sends it to the AI Gateway with each AI call, so the cost of one Letter is known even when a Supplier has several Orders open.
+- **Duplicates:** a Supplier ignores a second request to start the same Order Attempt, so a Publisher that stops halfway can safely ask again.
+
+The other Procurement Stats are not part of the delivery. The AI Gateway records tokens and cost for each Order Attempt ID, and the Publisher counts Order Attempts.
 
 **To swap a Supplier:** build a service that passes the Contract tests, then change which Supplier fills that Port in a configuration file. The Publisher's code does not change.
 
@@ -84,10 +89,11 @@ A Bulk Order is one Order for each Position, and no Order waits for another ([AD
 
 ### When things go wrong
 
-1. QA rejects a Letter. AI decides whether to start another Order Attempt with feedback or give up. Code caps the number of Order Attempts.
+1. QA rejects a Letter. AI decides whether to start another Order Attempt with feedback or give up (from week 3; until then the Publisher always tries again). Code caps the number of Order Attempts. If AI is not available to decide, the Publisher gives up and the Order fails. Nothing good is lost, because QA has already rejected the Letter.
 2. Every Order Attempt has a time limit. Passing it counts as a failure, so a Supplier that never answers cannot hold an Order open forever.
-3. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
-4. If the budget is spent, all AI calls stop. The Published Greeting stays up.
+3. If QA cannot answer, the Order stays open and the Publisher asks again, because the Letter may be good. Every Order has an age limit of one day, counted from when it was submitted. Passing it fails the Order, so an outage cannot keep Orders open forever ([ADR 0010](adr/0010-open-orders-have-an-age-limit.md)).
+4. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
+5. If the budget is spent, all AI calls stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the budget returns.
 
 ### When Orders overlap
 
@@ -96,6 +102,7 @@ An Order for "d" can wait until night. The Owner can submit a Replacement Order 
 1. For each Position, the Approved Letter from the newest Order is the Current Letter. The time when the Owner or the schedule submits the Order sets its age. The time of QA approval does not.
 2. Each Letter records the Order that it came from, and the Provenance Record shows it.
 3. The next Bulk Order is newer, so its Approved Letters replace those from earlier Replacement Orders.
+4. When a Letter becomes the Current Letter, the Publisher closes every older open Order for that Position, because its Letter could never be shown. The closed Order counts as failed. The Publisher works on the newest Orders first, so older ones are closed before they cost more.
 
 In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d" is a **long-lead item**.
 
@@ -117,7 +124,7 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 
 1. **Contract tests** every Supplier must pass before filling a Port.
 2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand when a prompt or model changes, because they cost money.
-3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Published Greeting must survive each one.
+3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Published Greeting must survive each one. When the budget returns, only Orders less than a day old may continue.
 4. **Goodbye World:** a second Greeting that reuses e, l, o, W, r and d and adds only G, b and y as Stand-ins. Success means no changes to the Publisher's code.
 
 ## Six-week plan
@@ -214,5 +221,5 @@ Kubernetes, AI-written jokes, live updates, Orders from Visitors and a staging e
 - **Cloud provider (week 2):** default to the one you already know, if it fits $20 a month.
 - **Tracing tool (week 3):** the database supplies the Provenance Records either way.
 - **Haiku 5.5's eyesight (week 3):** confirm it judges drawings well enough. If not, upgrade QA alone.
-- **Time limits (week 5):** choose one per Supplier. The limit for "d" must allow for a full overnight wait.
+- **Time limits (week 5):** choose one per Supplier. The limit for "d" must allow for a full overnight wait, and each must be shorter than the age limit of an Order.
 - **The pirate (week 6):** measure how often he gives up "R". If he rarely does, rewrite his instructions.

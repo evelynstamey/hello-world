@@ -7,6 +7,7 @@ import json
 from collections import deque
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -33,16 +34,21 @@ class FakeSupplier:
     character: str
     answers: deque[Any] = field(default_factory=deque)
     feedback: list[str | None] = field(default_factory=list)
-    held: set[str] = field(default_factory=set)  # Order Attempts that are still working
+    started: list[str] = field(default_factory=list)  # every ID, duplicates included
+    held: set[int] = field(default_factory=set)  # which of `started` are still working
+    crashes: int = 0  # how many starts end the Publisher before it hears the answer
     name: str = "fake"
     time_limit: float = 60
 
-    def start(self, feedback: str | None) -> str:
+    def start(self, attempt_id: str, feedback: str | None) -> None:
+        self.started.append(attempt_id)
         self.feedback.append(feedback)
-        return str(len(self.feedback))
+        if self.crashes:
+            self.crashes -= 1
+            raise RuntimeError("The Publisher stopped")
 
     def collect(self, attempt_id: str) -> object | None:
-        if attempt_id in self.held:
+        if self.started.index(attempt_id) in self.held:
             return WORKING
         answer = self.answers.popleft() if self.answers else self.letter("good")
         if isinstance(answer, Exception):
@@ -72,6 +78,7 @@ class Corporation:
         self.greeting = "H i" + " " * (uuid4().int % 10**6)
         self.database_url, self.directory, self.qa = database_url, directory, qa
         self.suppliers = {character: FakeSupplier(character) for character in "Hi"}
+        self.age_limit = timedelta(days=1)
         self.connections = []
         self.restart()
 
@@ -83,12 +90,27 @@ class Corporation:
         self.connections.append(connection)
         checkpointer = PostgresSaver(connection)
         checkpointer.setup()
+        self.ledger = Ledger(connection, self.greeting)
         self.publisher = Publisher(
             self.greeting,
-            Ledger(connection, self.greeting),
+            self.ledger,
             Fulfilment(self.suppliers, lambda *a: self.qa(*a), 3, checkpointer),
             Site(self.directory, self.greeting),
+            self.age_limit,
         )
+
+    def pass_the_age_limit(self):
+        self.age_limit = timedelta(seconds=-1)
+        self.restart()
+
+    def order_attempts(self):
+        """What the Ledger keeps about each settled Order, oldest first."""
+        rows = self.connections[-1].execute(
+            "SELECT attempts FROM orders "
+            "WHERE greeting = %s AND settled_at IS NOT NULL ORDER BY id",
+            (self.greeting,),
+        )
+        return [row["attempts"] for row in rows]
 
     def work_until_settled(self):
         for _ in range(20):
@@ -151,20 +173,42 @@ def test_a_silent_supplier_runs_out_of_time(corporation):
     assert supplier.feedback == [None, "Passed its time limit"]
 
 
-def test_a_late_letter_never_replaces_one_from_a_newer_order(corporation):
-    supplier = corporation.suppliers["H"]
-    supplier.held.add("1")
+def test_a_newer_letter_closes_the_older_open_order_for_its_position(corporation):
+    h, i = corporation.suppliers["H"], corporation.suppliers["i"]
+    h.held.add(0)
+    i.held.add(0)
     corporation.publisher.submit()
     corporation.publisher.work()
     corporation.publisher.submit([0])
     corporation.publisher.work()
-    assert corporation.publisher.work() == 1  # only the older Order still waits
-    newer = corporation.page()
+    assert corporation.publisher.work() == 1  # only the Order for "i" still waits
 
+    older, newer = corporation.order_attempts()
+    assert [attempt["id"] for attempt in older] == h.started[:1]
+    assert older[0]["reason"] == "A newer Order filled its Position"
+    assert newer[0]["outcome"] == "approved"
+
+    h.held.clear()
+    i.held.clear()
+    corporation.work_until_settled()
+    assert corporation.page()[0]["provenance"]["order"] == (
+        corporation.ledger.current_letters()[0].order_id
+    )
+    assert h.feedback == [None, None]
+
+
+def test_a_newer_order_that_fails_leaves_the_older_one_open(corporation):
+    supplier = corporation.suppliers["H"]
+    supplier.held.add(0)
+    corporation.publisher.submit([0])
+    corporation.publisher.work()
+    supplier.answers.extend([SupplierFailed("on strike")] * 3)
+    corporation.publisher.submit([0])
+    still_open = [corporation.publisher.work() for _ in range(5)]
+    assert still_open[-1] == 1  # the newer Order has failed
     supplier.held.clear()
     corporation.work_until_settled()
-    assert supplier.feedback == [None, None]
-    assert corporation.page() == newer
+    assert len(corporation.ledger.current_letters()) == 1
 
 
 def test_an_order_survives_a_restart_without_starting_again(corporation):
@@ -176,6 +220,28 @@ def test_an_order_survives_a_restart_without_starting_again(corporation):
     corporation.work_until_settled()
     assert corporation.suppliers["H"].feedback == [None]
     assert corporation.page()
+
+
+def test_a_crash_during_start_repeats_the_same_order_attempt(corporation):
+    supplier = corporation.suppliers["H"]
+    supplier.crashes = 1
+    corporation.publisher.submit()
+    corporation.publisher.work()
+    corporation.restart()
+    corporation.work_until_settled()
+    first, again = supplier.started
+    assert first == again
+    assert corporation.page()[0]["provenance"]["orderAttempts"] == 1
+
+
+def test_every_order_attempt_has_its_own_id_and_the_ledger_keeps_it(corporation):
+    supplier = corporation.suppliers["H"]
+    supplier.answers.append(supplier.letter("bad"))
+    corporation.publisher.submit()
+    corporation.work_until_settled()
+    letter = corporation.ledger.current_letters()[0]
+    assert [attempt["id"] for attempt in letter.attempts] == supplier.started
+    assert len(set(supplier.started)) == 2
 
 
 def test_an_outage_at_qa_holds_orders_open_until_it_returns(corporation):
@@ -190,6 +256,56 @@ def test_an_outage_at_qa_holds_orders_open_until_it_returns(corporation):
     corporation.work_until_settled()
     assert corporation.page()
     assert corporation.suppliers["H"].feedback == [None]
+
+
+def test_an_outage_at_qa_cannot_hold_an_order_past_its_age_limit(corporation):
+    corporation.publisher.submit()
+    corporation.work_until_settled()
+    before = corporation.page()
+
+    def broken(*_):
+        raise ConnectionError("The budget is spent")
+
+    corporation.qa = broken
+    corporation.publisher.submit()
+    for _ in range(3):
+        assert corporation.publisher.work() == 2
+    corporation.pass_the_age_limit()
+    assert corporation.publisher.work() == 0
+    assert corporation.page() == before
+
+    # The unfinished Order Attempt keeps its ID, so its cost can still be counted.
+    [attempt] = corporation.order_attempts()[2]
+    assert attempt["id"] == corporation.suppliers["H"].started[1]
+    assert (attempt["outcome"], attempt["reason"]) == ("failed", "Passed its age limit")
+
+
+def test_an_order_past_its_age_limit_never_starts(corporation):
+    corporation.publisher.submit()
+    corporation.pass_the_age_limit()
+    assert corporation.publisher.work() == 0
+    assert corporation.suppliers["H"].started == []
+    assert corporation.order_attempts() == [[], []]
+
+
+def test_after_an_outage_only_the_newest_order_asks_qa(corporation):
+    asked = []
+
+    def broken(*_):
+        raise ConnectionError("The budget is spent")
+
+    def counted(*arguments):
+        asked.append(arguments)
+        return fake_qa(*arguments)
+
+    corporation.qa = broken
+    for _ in range(3):
+        corporation.publisher.submit([0])
+        corporation.publisher.work()
+        corporation.publisher.work()
+    corporation.qa = counted
+    assert corporation.publisher.work() == 0
+    assert len(asked) == 1
 
 
 def test_an_unknown_position_is_refused(corporation):

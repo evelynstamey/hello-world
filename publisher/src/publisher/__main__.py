@@ -4,6 +4,7 @@ import argparse
 import os
 import time
 import tomllib
+from datetime import timedelta
 from pathlib import Path
 
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -31,6 +32,7 @@ class Settings(BaseModel):
     greeting: str
     publish_to: Path
     order_attempts: int
+    order_age_limit: float
     qa: str
     ports: dict[str, Port]
 
@@ -62,6 +64,7 @@ def build(
             suppliers, HttpQA(settings.qa), settings.order_attempts, checkpointer
         ),
         Site(settings.publish_to, settings.greeting),
+        timedelta(seconds=settings.order_age_limit),
     )
 
 

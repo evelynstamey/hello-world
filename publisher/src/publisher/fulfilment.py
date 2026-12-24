@@ -4,6 +4,7 @@ import time
 from collections.abc import Mapping
 from typing import Literal
 from typing import TypedDict
+from uuid import uuid4
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -30,7 +31,10 @@ class _State(TypedDict):
 
 
 class Fulfilment:
-    """Call `advance` until it returns a Settled, record that, then `forget` the Order."""
+    """Call `advance` until it returns a Settled, record that, then `forget` the Order.
+
+    To end an Order early, call `close` instead of `advance`.
+    """
 
     def __init__(
         self,
@@ -46,10 +50,12 @@ class Fulfilment:
         # Pausing before each collect is what lets one Order wait without holding up the others.
         self._graph = (
             StateGraph(_State)
+            .add_node("assign_id", self._assign_id)
             .add_node("start", self._start)
             .add_node("collect", self._collect)
             .add_node("inspect", self._ask_qa)
-            .add_edge(START, "start")
+            .add_edge(START, "assign_id")
+            .add_edge("assign_id", "start")
             .compile(checkpointer, interrupt_before=["collect"])
         )
 
@@ -78,22 +84,46 @@ class Fulfilment:
         )
         return Settled(attempts, delivery)
 
+    def close(self, order: Order, reason: str) -> Settled:
+        """End the Order without a Letter, wherever it has got to.
+
+        An unfinished Order Attempt is kept as a failed one, because its ID leads to its cost.
+        The Supplier is not told, so it may still finish work that nobody will collect.
+        """
+        thread: RunnableConfig = {"configurable": {"thread_id": str(order.id)}}
+        state = self._graph.get_state(thread).values
+        attempts: list[OrderAttempt] = state.get("attempts", [])
+        attempt_id: str = state.get("attempt_id", "")
+        if attempt_id and attempt_id not in [attempt["id"] for attempt in attempts]:
+            attempts = [
+                *attempts,
+                self._attempt(order.character, attempt_id, "failed", reason),
+            ]
+        return Settled(attempts, None)
+
     def forget(self, order: Order) -> None:
         self._checkpointer.delete_thread(str(order.id))
 
-    def _start(self, state: _State) -> Command[Literal["start", "collect", "__end__"]]:
+    def _assign_id(self, state: _State) -> dict[str, str]:
+        """A step of its own, so that the ID is saved before the Supplier hears it.
+
+        A crash during `start` then repeats the same Order Attempt instead of buying another.
+        """
+        return {"attempt_id": uuid4().hex}
+
+    def _start(
+        self, state: _State
+    ) -> Command[Literal["assign_id", "collect", "__end__"]]:
         feedback = state["attempts"][-1]["reason"] if state["attempts"] else None
         try:
-            attempt_id = self._suppliers[state["character"]].start(feedback)
+            self._suppliers[state["character"]].start(state["attempt_id"], feedback)
         except SupplierFailed as failure:
             return self._end_attempt(state, "failed", str(failure))
-        return Command(
-            update={"attempt_id": attempt_id, "started_at": time.time()}, goto="collect"
-        )
+        return Command(update={"started_at": time.time()}, goto="collect")
 
     def _collect(
         self, state: _State
-    ) -> Command[Literal["start", "collect", "inspect", "__end__"]]:
+    ) -> Command[Literal["assign_id", "collect", "inspect", "__end__"]]:
         supplier = self._suppliers[state["character"]]
         try:
             delivery = supplier.collect(state["attempt_id"])
@@ -105,7 +135,7 @@ class Fulfilment:
             return self._end_attempt(state, "failed", "Passed its time limit")
         return Command(goto="collect")
 
-    def _ask_qa(self, state: _State) -> Command[Literal["start", "__end__"]]:
+    def _ask_qa(self, state: _State) -> Command[Literal["assign_id", "__end__"]]:
         verdict = self._inspect(state["character"], state["delivery"])
         return self._end_attempt(
             state, "approved" if verdict.approved else "rejected", verdict.reason
@@ -117,12 +147,25 @@ class Fulfilment:
         outcome: Literal["approved", "rejected", "failed"],
         reason: str | None,
     ) -> Command:
-        supplier = self._suppliers[state["character"]].name
-        attempt: OrderAttempt = {
-            "supplier": supplier,
+        attempt = self._attempt(
+            state["character"], state["attempt_id"], outcome, reason
+        )
+        attempts = [*state["attempts"], attempt]
+        finished = outcome == "approved" or len(attempts) >= self._attempt_limit
+        return Command(
+            update={"attempts": attempts}, goto=END if finished else "assign_id"
+        )
+
+    def _attempt(
+        self,
+        character: str,
+        attempt_id: str,
+        outcome: Literal["approved", "rejected", "failed"],
+        reason: str | None,
+    ) -> OrderAttempt:
+        return {
+            "id": attempt_id,
+            "supplier": self._suppliers[character].name,
             "outcome": outcome,
             "reason": reason,
         }
-        attempts = [*state["attempts"], attempt]
-        finished = outcome == "approved" or len(attempts) >= self._attempt_limit
-        return Command(update={"attempts": attempts}, goto=END if finished else "start")

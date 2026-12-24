@@ -47,12 +47,12 @@ _Supply chain_: Purchase specification
 _Avoid_: Interface, schema, API
 
 **Procurement Stats**:
-The recorded cost of making one Letter: tokens, money, time, Order Attempts and Supplier Rounds. The AI Gateway records tokens and money, and the Publisher counts Order Attempts. The Supplier reports its own time and Supplier Rounds, so those two are claims, not independent measurements.
+The recorded cost of making one Letter: tokens, money, time, Order Attempts and Supplier Rounds. The AI Gateway records tokens and money for each Order Attempt ID, and the Publisher counts Order Attempts and adds up the cost of those in one Order. The Supplier reports its own time and Supplier Rounds, so those two are claims, not independent measurements.
 _Supply chain_: Landed cost
 _Avoid_: Metrics, usage
 
 **Order**:
-A request to the Publisher for one new Letter in one Position. It succeeds or fails without affecting any other Order.
+A request to the Publisher for one new Letter in one Position. It is open until it succeeds or fails. It does not affect any other Order, with one exception: when its Letter becomes the Current Letter, older open Orders for the same Position fail. An Order also fails when it passes its age limit.
 _Supply chain_: Work order
 _Avoid_: Run, job, request
 
@@ -67,7 +67,7 @@ _Supply chain_: Rush order, expedited order
 _Avoid_: Replacement, web order, regeneration
 
 **Order Attempt**:
-One try to get a Letter from a Supplier for an Order. It ends with a Letter or a failure.
+One try to get a Letter from a Supplier for an Order. It ends with a Letter or a failure. The Publisher gives each one a unique ID before it starts, and the Supplier sends that ID to the AI Gateway with each AI call.
 _Supply chain_: Purchase order
 _Avoid_: Attempt, try, retry
 

@@ -44,10 +44,11 @@ class Ledger:
                 )
 
     def open_orders(self) -> list[Order]:
+        """Newest first, so that a new Letter can close older Orders before they cost more."""
         with self._connection.cursor(row_factory=class_row(Order)) as cursor:
             return cursor.execute(
-                "SELECT id, position, character FROM orders "
-                "WHERE greeting = %s AND settled_at IS NULL ORDER BY id",
+                "SELECT id, position, character, submitted_at FROM orders "
+                "WHERE greeting = %s AND settled_at IS NULL ORDER BY id DESC",
                 (self._greeting,),
             ).fetchall()
 

@@ -2,7 +2,7 @@
 
 The earlier decisions separate the Publisher, QA and the Suppliers but say nothing about the code inside each part. Each one is built from a few modules that hide a lot behind a small interface, and import-linter fails the check when a layer is crossed. In the Publisher, `orders.py` holds the vocabulary and rules and imports no infrastructure. `fulfilment.py` hides LangGraph, `ledger.py` hides Postgres, `site.py` hides the published files and `clients.py` hides HTTP. These four never import each other. Only `publisher.py` combines them, and only `__main__.py` knows the configuration.
 
-The Supplier's half of the Contract, `contract.serve`, is shared code. A Python Supplier is therefore one function, `make(feedback)`, instead of its own copy of the numbering, waiting, timing and failure handling. It is optional, so a Supplier can still use any language and prove itself with the Contract tests.
+The Supplier's half of the Contract, `contract.serve`, is shared code. A Python Supplier is therefore one function, `make(attempt_id, feedback)`, instead of its own copy of the duplicate checks, waiting, timing and failure handling. It is optional, so a Supplier can still use any language and prove itself with the Contract tests.
 
 ## Considered Options
 

@@ -19,5 +19,5 @@ def draw(character: str) -> str:
 def create_app():
     character = os.environ["CHARACTER"]
     return supplier_app(
-        character, lambda _: Made(draw(character), "Typed it on a keyboard.")
+        character, lambda *_: Made(draw(character), "Typed it on a keyboard.")
     )

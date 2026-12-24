@@ -25,13 +25,15 @@ class Delivery(_Message):
 
 
 class OrderAttemptRequest(_Message):
+    id: str = Field(
+        min_length=1,
+        description="Made by the Publisher and different for every Order Attempt. "
+        "Starting the same one again changes nothing. "
+        "Send it to the AI Gateway with each AI call.",
+    )
     feedback: str | None = Field(
         None, description="Why the previous Order Attempt failed"
     )
-
-
-class OrderAttemptStarted(_Message):
-    id: str
 
 
 class OrderAttemptResult(_Message):
