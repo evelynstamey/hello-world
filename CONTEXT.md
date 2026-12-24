@@ -32,7 +32,7 @@ _Supply chain_: Part
 _Avoid_: Glyph, component
 
 **Supplier**:
-An independent part of the Corporation that makes Letters for exactly one Character by its own peculiar method. It can use one agent, many agents or no AI. Any Supplier can be swapped for another that honors the same Contract.
+An independent part of the Corporation that makes Letters for exactly one Character by its own peculiar method. It can use one agent, many agents or no AI. Any Supplier can be swapped for another that honors the same Contract. Suppliers follow the Strategy pattern, and the Publisher reaches each one through a Proxy.
 _Supply chain_: Single-source supplier
 _Avoid_: Silo, vendor, provider, department
 
@@ -121,3 +121,15 @@ _Avoid_: Admin, user
 **Visitor**:
 Anyone viewing the Greeting. A Visitor can read Provenance Records but cannot change anything.
 _Avoid_: User, customer
+
+## Design patterns
+
+These names come from the [Refactoring Guru catalog](https://refactoring.guru/design-patterns/catalog). Use them only for the patterns, and only with the meanings here. [ADR 0008](docs/adr/0008-suppliers-are-strategies-behind-proxies.md) says how the code must follow them.
+
+**Strategy**:
+The behavioral pattern that makes Suppliers interchangeable. Each Supplier is one strategy: its own method of doing the same job, used by the Publisher through one shared interface.
+_Avoid_: Plugin, driver
+
+**Proxy**:
+The structural pattern that lets the Publisher use a Supplier in another container as if it were local. The Proxy represents the Supplier inside the Publisher and carries each call to it. It is not the Supplier, and it is not the whole Publisher. The AI Gateway may also follow this pattern, but always call it the AI Gateway.
+_Avoid_: Wrapper, adapter
