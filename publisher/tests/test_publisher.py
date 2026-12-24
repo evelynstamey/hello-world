@@ -1,4 +1,7 @@
-"""Everything goes through the Publisher's interface, with real Postgres and fake Silos."""
+"""Everything goes through the Publisher's interface.
+
+Postgres is real. The Suppliers and QA are fakes.
+"""
 
 import json
 from collections import deque

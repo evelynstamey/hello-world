@@ -13,11 +13,11 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from publisher import Publisher
+from publisher.clients import HttpQA
+from publisher.clients import HttpSupplier
 from publisher.fulfilment import Fulfilment
 from publisher.ledger import Ledger
 from publisher.orders import positions
-from publisher.silos import HttpQA
-from publisher.silos import HttpSupplier
 from publisher.site import Site
 
 

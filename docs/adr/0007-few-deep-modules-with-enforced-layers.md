@@ -1,6 +1,6 @@
-# A few deep modules in each Silo, with enforced layers
+# A few deep modules in each part, with enforced layers
 
-The earlier decisions separate the Silos but say nothing about the code inside one. Each Silo is built from a few modules that hide a lot behind a small interface, and import-linter fails the check when a layer is crossed. In the Publisher, `orders.py` holds the vocabulary and rules and imports no infrastructure. `fulfilment.py` hides LangGraph, `ledger.py` hides Postgres, `site.py` hides the published files and `silos.py` hides HTTP. These four never import each other. Only `publisher.py` combines them, and only `__main__.py` knows the configuration.
+The earlier decisions separate the Publisher, QA and the Suppliers but say nothing about the code inside each part. Each one is built from a few modules that hide a lot behind a small interface, and import-linter fails the check when a layer is crossed. In the Publisher, `orders.py` holds the vocabulary and rules and imports no infrastructure. `fulfilment.py` hides LangGraph, `ledger.py` hides Postgres, `site.py` hides the published files and `clients.py` hides HTTP. These four never import each other. Only `publisher.py` combines them, and only `__main__.py` knows the configuration.
 
 The Supplier's half of the Contract, `contract.serve`, is shared code. A Python Supplier is therefore one function, `make(feedback)`, instead of its own copy of the numbering, waiting, timing and failure handling. It is optional, so a Supplier can still use any language and prove itself with the Contract tests.
 
@@ -8,7 +8,7 @@ The Supplier's half of the Contract, `contract.serve`, is shared code. A Python 
 
 - **A folder for each layer, with repositories, services and data mappers:** familiar, but most of those files would only pass calls along.
 - **An interface for every dependency:** only Suppliers and QA get one, because the tests replace them with fakes. Postgres does not, because the tests use a real one.
-- **Each Supplier serves the Contract itself:** the purest Silos, but the same code seven times.
+- **Each Supplier serves the Contract itself:** the purest separation, but the same code seven times.
 
 ## Consequences
 

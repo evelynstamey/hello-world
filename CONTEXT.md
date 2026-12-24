@@ -31,14 +31,10 @@ One item that a Supplier makes for one Position. Each Letter shows one Character
 _Supply chain_: Part
 _Avoid_: Glyph, component
 
-**Silo**:
-A part of the Corporation that works alone. It shares only the Contract with the other parts.
-_Avoid_: Department, team, module
-
 **Supplier**:
-A Silo that makes Letters for exactly one Character by its own peculiar method. It can use one agent, many agents or no AI. Any Supplier can be swapped for another that honors the same Contract.
+An independent part of the Corporation that makes Letters for exactly one Character by its own peculiar method. It can use one agent, many agents or no AI. Any Supplier can be swapped for another that honors the same Contract.
 _Supply chain_: Single-source supplier
-_Avoid_: Vendor, provider, department
+_Avoid_: Silo, vendor, provider, department
 
 **Contract**:
 What every Supplier must deliver, however it works: the Character, its drawing, evidence of how it was made, and the time and Supplier Rounds it used.
@@ -105,7 +101,7 @@ _Supply chain_: Installed part
 _Avoid_: Live letter, latest letter, edition
 
 **Publisher**:
-The agent responsible for filling every Position and publishing the Greeting. It is the only role accountable for more than its own Silo, but it cannot change a QA verdict.
+The agent responsible for filling every Position and publishing the Greeting. It is the only role accountable for more than its own work, but it cannot change a QA verdict.
 _Supply chain_: Prime contractor
 _Avoid_: Orchestrator, release agent, assembler
 

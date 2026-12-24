@@ -156,9 +156,9 @@ page/                 the React page
 scripts/git-hooks/    the push checks, and guards that keep agents off main
 ports.toml            which Supplier fills each Port
 compose.yaml          runs everything locally
-Dockerfile            builds one image for each Python Silo
+Dockerfile            builds one image for each Python package
 page/Dockerfile       builds the page and serves it as static files
-harness.py            runs Silos without Docker, for the tests
+harness.py            runs QA and the Suppliers without Docker, for the tests
 secrets/              local secrets, which git ignores
 docs/
 ```
@@ -172,7 +172,7 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 - The Publisher is a command, not a server, so its container runs only while there is work.
 - Each Port has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route.
 - `ports.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Port's network in `compose.yaml` and change its entry in `ports.toml`.
-- The tests do not use Docker. `harness.py` runs the same Silos as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.
+- The tests do not use Docker. `harness.py` runs the same QA and Suppliers as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.
 - The Contract works over web requests, using FastAPI and Pydantic. The shared package is the source, and an OpenAPI specification is generated from it. Contract tests use only web requests, so a Supplier need not use our package.
 - The page uses React, TypeScript and Vite. In week 1 it shows plain images, with real text for screen readers.
 
@@ -188,18 +188,18 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 | When | What runs |
 |---|---|
 | At commit | Code style, secret scanning |
-| At push | Types, Silo boundaries, and the unit, database, Contract, Publisher recovery, page and end-to-end tests |
+| At push | Types, import boundaries, and the unit, database, Contract, Publisher recovery, page and end-to-end tests |
 | By hand, from week 3 | Evals |
 
 - **Code style:** copied from an existing repo. Ask the Owner which one when setting this up.
 - **Types:** Pyright, strict for `contract/` and standard elsewhere, plus TypeScript's own checker for the page.
-- **Silo boundaries:** import-linter fails the check if one part imports another's code. Only `contract/` may be shared.
+- **Import boundaries:** import-linter fails the check if one part imports another's code. Only `contract/` may be shared.
 - **Database tests** use a real Postgres. **Recovery tests** stop the Publisher in the middle of an Order and check that it resumes. **Page tests** include opening the page in a real browser and clicking a Letter.
 - The push check refuses to run with uncommitted files, so it tests what is actually pushed.
 - Coverage is reported but never blocks a push.
 - Checks run on the laptop, not on GitHub. They can therefore be skipped, and they do not prove the code works on the server.
 
-**CLAUDE.md:** about one screen. It points to CONTEXT.md, this document and the ADRs, lists the `mise` commands, and sets the hard rules: use the glossary's terms, never import across Silos, never commit secrets, never skip the push checks, never reopen an ADR without saying so, work on a branch, and ask before committing or pushing.
+**CLAUDE.md:** about one screen. It points to CONTEXT.md, this document and the ADRs, lists the `mise` commands, and sets the hard rules: use the glossary's terms, never import another part's code, never commit secrets, never skip the push checks, never reopen an ADR without saying so, work on a branch, and ask before committing or pushing.
 
 ## Left out on purpose
 

@@ -1,4 +1,7 @@
-"""Runs Silos as plain processes, so the tests need no Docker. `mise run up` uses Compose."""
+"""Runs QA and the Suppliers as plain processes, so the tests need no Docker.
+
+`mise run up` uses Compose.
+"""
 
 import os
 import subprocess
@@ -39,19 +42,19 @@ def postgres(data: Path, port: int) -> Iterator[str]:
 
 
 @contextmanager
-def silos(config: Path) -> Iterator[None]:
-    """QA, and a Stand-in for each Port that names one."""
+def servers(config: Path) -> Iterator[None]:
+    """QA and the Supplier for each Port. It can only start Stand-ins so far."""
     settings = tomllib.loads(config.read_text())
-    servers = {settings["qa"]: _serve(settings["qa"], "qa.app:app")}
+    running = {settings["qa"]: _serve(settings["qa"], "qa.app:app")}
     for character, port in settings["ports"].items():
         if port["supplier"] == "stand-in":
-            servers[port["url"]] = _serve(
+            running[port["url"]] = _serve(
                 port["url"], "stand_in:create_app", CHARACTER=character
             )
     with ExitStack() as stack:
-        for server in servers.values():
+        for server in running.values():
             stack.enter_context(server)
-        for url in servers:
+        for url in running:
             _wait_for(lambda url=url: httpx.get(f"{url}/openapi.json").is_success)
         yield
 
@@ -67,7 +70,7 @@ def _running(
     command: Sequence[str | Path], env: Mapping[str, str] | None = None
 ) -> Iterator[None]:
     LOGS.mkdir(parents=True, exist_ok=True)
-    with (LOGS / "silos.log").open("a") as log:
+    with (LOGS / "servers.log").open("a") as log:
         process = subprocess.Popen(
             command, env={**os.environ, **(env or {})}, stderr=log
         )
@@ -85,7 +88,7 @@ def _wait_for(ready: Callable[[], bool], seconds: float = 20) -> None:
             if ready():
                 return
         time.sleep(0.1)
-    raise TimeoutError(f"A Silo did not start. See {LOGS / 'silos.log'}")
+    raise TimeoutError(f"A server did not start. See {LOGS / 'servers.log'}")
 
 
 def publisher(config: Path, database_url: str, *arguments: str) -> None:

@@ -1,4 +1,4 @@
-"""What the Silos agree on. This is the only package they may share."""
+"""What the Publisher, QA and the Suppliers agree on, and the only package they share."""
 
 from typing import Annotated
 from typing import Literal

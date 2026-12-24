@@ -1,4 +1,4 @@
-"""Reaches the other Silos over HTTP."""
+"""Reaches the Suppliers and QA over HTTP."""
 
 from dataclasses import dataclass
 from dataclasses import field

@@ -7,35 +7,35 @@ qa = "http://qa:8000"
 
 [ports.H]
 supplier = "stand-in"
-url = "http://stand-in-h:8000"
+url = "http://supplier-h:8000"
 time_limit = 60
 
 [ports.e]
 supplier = "stand-in"
-url = "http://stand-in-e:8000"
+url = "http://supplier-e:8000"
 time_limit = 60
 
 [ports.l]
 supplier = "stand-in"
-url = "http://stand-in-l:8000"
+url = "http://supplier-l:8000"
 time_limit = 60
 
 [ports.o]
 supplier = "stand-in"
-url = "http://stand-in-o:8000"
+url = "http://supplier-o:8000"
 time_limit = 60
 
 [ports.W]
 supplier = "stand-in"
-url = "http://stand-in-w:8000"
+url = "http://supplier-w:8000"
 time_limit = 60
 
 [ports.r]
 supplier = "stand-in"
-url = "http://stand-in-r:8000"
+url = "http://supplier-r:8000"
 time_limit = 60
 
 [ports.d]
 supplier = "stand-in"
-url = "http://stand-in-d:8000"
+url = "http://supplier-d:8000"
 time_limit = 60

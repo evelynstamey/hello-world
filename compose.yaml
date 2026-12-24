@@ -5,7 +5,7 @@
 # its Port's network and change ports.toml. Nothing about the Publisher changes.
 name: hello-world
 
-x-python-silo: &python-silo
+x-python-server: &python-server
   healthcheck:
     test:
       - CMD
@@ -16,12 +16,12 @@ x-python-silo: &python-silo
     start_interval: 1s
 
 x-stand-in: &stand-in
-  <<: *python-silo
+  <<: *python-server
   image: hello-world/stand-in
   build:
     context: .
     args:
-      SILO: stand-in
+      PACKAGE: stand-in
   command: uvicorn stand_in:create_app --factory --host 0.0.0.0 --log-level warning
 
 services:
@@ -32,7 +32,7 @@ services:
     build:
       context: .
       args:
-        SILO: publisher
+        PACKAGE: publisher
     entrypoint: [python, -m, publisher, --config, /ports.toml]
     environment:
       DATABASE_URL: postgresql://postgres@database/postgres
@@ -72,52 +72,52 @@ services:
       start_interval: 1s
 
   qa:
-    <<: *python-silo
+    <<: *python-server
     image: hello-world/qa
     build:
       context: .
       args:
-        SILO: qa
+        PACKAGE: qa
     command: uvicorn qa.app:app --host 0.0.0.0 --log-level warning
     networks: [qa]
 
-  stand-in-h:
+  supplier-h:
     <<: *stand-in
     environment:
       CHARACTER: H
     networks: [port-h]
 
-  stand-in-e:
+  supplier-e:
     <<: *stand-in
     environment:
       CHARACTER: e
     networks: [port-e]
 
-  stand-in-l:
+  supplier-l:
     <<: *stand-in
     environment:
       CHARACTER: l
     networks: [port-l]
 
-  stand-in-o:
+  supplier-o:
     <<: *stand-in
     environment:
       CHARACTER: o
     networks: [port-o]
 
-  stand-in-w:
+  supplier-w:
     <<: *stand-in
     environment:
       CHARACTER: W
     networks: [port-w]
 
-  stand-in-r:
+  supplier-r:
     <<: *stand-in
     environment:
       CHARACTER: r
     networks: [port-r]
 
-  stand-in-d:
+  supplier-d:
     <<: *stand-in
     environment:
       CHARACTER: d

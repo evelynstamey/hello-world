@@ -47,16 +47,16 @@ run = "docker compose --profile publisher down --remove-orphans"
 
 [tasks.test]
 description = "Run every test and report coverage (needs Postgres 17 on the PATH, and Chrome)"
-depends = ["test-silos", "test-end-to-end"]
-run = "coverage combine --quiet .coverage-silos .coverage-end-to-end && coverage report"
+depends = ["test-parts", "test-end-to-end"]
+run = "coverage combine --quiet .coverage-parts .coverage-end-to-end && coverage report"
 
-[tasks.test-silos]
-description = "Test each Silo alone"
-env = { COVERAGE_FILE = ".coverage-silos" }
+[tasks.test-parts]
+description = "Test the Publisher and QA alone"
+env = { COVERAGE_FILE = ".coverage-parts" }
 run = "pytest -q --cov --cov-report= publisher/tests qa/tests"
 
 [tasks.test-end-to-end]
-description = "Test every Silo and the page together"
+description = "Test every part and the page together"
 env = { COVERAGE_FILE = ".coverage-end-to-end" }
 run = "pytest -q --cov --cov-report= tests"
 
@@ -75,15 +75,15 @@ prettier . --write
 """
 
 [tasks.check]
-description = "Run all pre-commit hooks on every file, then check Silo boundaries and types"
+description = "Run all pre-commit hooks on every file, then check import boundaries and types"
 run = ["pre-commit run --all-files", "mise run static"]
 
 [tasks.push-check]
-description = "What the push hook runs: Silo boundaries, types and tests, all at once"
+description = "What the push hook runs: import boundaries, types and tests, all at once"
 depends = ["static", "test"]
 
 [tasks.static]
-description = "Check Silo boundaries and types"
+description = "Check import boundaries and types"
 depends = ["boundaries", "types", "types-page"]
 
 [tasks.boundaries]
