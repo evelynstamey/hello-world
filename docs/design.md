@@ -12,7 +12,7 @@ The product is a joke and the engineering is not. Everyone knows the right answe
 
 ## What people see
 
-- **The Greeting:** ten colorful Letters and nothing else.
+- **The Published Greeting:** ten colorful Letters and nothing else.
 - **The Trapdoor:** clicking a Letter opens its Provenance Record. The browser console prints a short memo from the Corporation linking to the repo.
 - **The Provenance Record:** recorded facts (Supplier, Order, Order Attempts, Supplier Rounds, QA rejections, tokens, cost, time) plus pre-written jokes chosen by code. No AI-written text appears in it.
 - **The Replacement Order button:** shown only to the logged-in Owner. Visitors never see it and can never submit an Order.
@@ -87,7 +87,7 @@ A Bulk Order is one Order for each Position, and no Order waits for another ([AD
 1. QA rejects a Letter. AI decides whether to start another Order Attempt with feedback or give up. Code caps the number of Order Attempts.
 2. Every Order Attempt has a time limit. Passing it counts as a failure, so a Supplier that never answers cannot hold an Order open forever.
 3. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
-4. If the budget is spent, all AI calls stop. The Greeting stays up.
+4. If the budget is spent, all AI calls stop. The Published Greeting stays up.
 
 ### When Orders overlap
 
@@ -97,14 +97,14 @@ An Order for "d" can wait until night. The Owner can submit a Replacement Order 
 2. Each Letter records the Order that it came from, and the Provenance Record shows it.
 3. The next Bulk Order is newer, so its Approved Letters replace those from earlier Replacement Orders.
 
-In supply chain terms, rule 1 is **revision control**, rule 2 is **pegging**, and "d" is a **long-lead item**.
+In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d" is a **long-lead item**.
 
 ### Security
 
 - Each Supplier has its own container, identity and spending limit, and cannot reach other Suppliers.
 - Suppliers never hold the AI key and cannot start containers.
 - Sandboxed code gets no internet, no credentials, a read-only filesystem, and limits on time, memory and processes. Its container is destroyed afterward.
-- Drawings are cleaned and displayed only as images or image textures, so they cannot run scripts on the page. Cleaning must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
+- QA checks each drawing and rejects an unsafe one, but never changes it. Drawings are displayed only as images or image textures, so they cannot run scripts on the page. The check must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
 - The server checks the Owner's login on every Replacement Order. Hiding the button is not the protection.
 
 ### Budget: $50 a month
@@ -117,7 +117,7 @@ In supply chain terms, rule 1 is **revision control**, rule 2 is **pegging**, an
 
 1. **Contract tests** every Supplier must pass before filling a Port.
 2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand when a prompt or model changes, because they cost money.
-3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Greeting must survive each one.
+3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Published Greeting must survive each one.
 4. **Goodbye World:** a second Greeting that reuses e, l, o, W, r and d and adds only G, b and y as Stand-ins. Success means no changes to the Publisher's code.
 
 ## Six-week plan
@@ -127,7 +127,7 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 | Week | Build | Done when |
 |---|---|---|
 | **1** | **First, scaffolding:** prepare the repo for development. **Then:** Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins, a plain page with Provenance Records | The repo is ready to develop in, and "Hello World" ships on your laptop with no AI |
-| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Greeting is public and updates daily |
+| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Published Greeting is public and updates daily |
 | **3** | AI Gateway with spending cap; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the cap is shown to work |
 | **4** | Sandbox runner; **H** and **e** | AI-written code runs, and escape attempts fail |
 | **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
@@ -168,7 +168,7 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 **Running locally**
 
 - Docker Compose runs the Publisher, seven Stand-ins, QA, Postgres and the page. The Stand-ins share one codebase, and a setting tells each container its Character.
-- `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database.
+- `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Published Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database.
 - The Publisher is a command, not a server, so its container runs only while there is work.
 - Each Port has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route.
 - `ports.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Port's network in `compose.yaml` and change its entry in `ports.toml`.

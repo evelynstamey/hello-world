@@ -2,7 +2,7 @@
 
 Suppliers follow two design patterns, and changes to them must keep both. The names mean what the Refactoring Guru catalog says they mean: [Strategy](https://refactoring.guru/design-patterns/strategy), a behavioral pattern, and [Proxy](https://refactoring.guru/design-patterns/proxy), a structural one.
 
-**Strategy** makes Suppliers interchangeable. Each Supplier is a different method of doing the same job, and the Publisher uses all of them in the same way.
+**Strategy** makes Suppliers interchangeable within one Port. Each Supplier is a different method of making Letters, and the Publisher uses all of them in the same way.
 
 | Role in the pattern | In the Corporation |
 |---|---|
