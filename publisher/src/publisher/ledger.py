@@ -1,6 +1,8 @@
 """Remembers Orders and Letters. Hides Postgres."""
 
+from collections.abc import Generator
 from collections.abc import Iterable
+from contextlib import contextmanager
 
 from psycopg import Connection
 from psycopg.rows import DictRow
@@ -12,6 +14,9 @@ from publisher.orders import Letter
 from publisher.orders import Order
 from publisher.orders import Position
 from publisher.orders import Settled
+
+# Any fixed number, as long as nothing else in this database locks it.
+_WORK_LOCK = 70007
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS orders (
@@ -34,6 +39,22 @@ class Ledger:
         self._connection = connection
         self._greeting = greeting
         connection.execute(_SCHEMA)
+
+    @contextmanager
+    def work_lock(self) -> Generator[bool]:
+        """Yields whether this process may work. False means another one already is.
+
+        The lock belongs to the connection, so Postgres releases it if the process crashes.
+        """
+        row = self._connection.execute(
+            "SELECT pg_try_advisory_lock(%s) AS locked", (_WORK_LOCK,)
+        ).fetchone()
+        locked = bool(row and row["locked"])
+        try:
+            yield locked
+        finally:
+            if locked:
+                self._connection.execute("SELECT pg_advisory_unlock(%s)", (_WORK_LOCK,))
 
     def submit(self, positions: Iterable[Position]) -> None:
         with self._connection.transaction():

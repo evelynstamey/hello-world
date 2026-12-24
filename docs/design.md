@@ -176,7 +176,7 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 
 - Docker Compose runs the Publisher, seven Stand-ins, QA, Postgres and the page. The Stand-ins share one codebase, and a setting tells each container its Character.
 - `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Published Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database.
-- The Publisher is a command, not a server, so its container runs only while there is work.
+- The Publisher is a command, not a server, so its container runs only while there is work. If one is already working, a second stops at once and leaves its Orders to the first ([ADR 0007](adr/0007-few-deep-modules-with-enforced-layers.md)).
 - Each Port has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route.
 - `ports.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Port's network in `compose.yaml` and change its entry in `ports.toml`.
 - The tests do not use Docker. `harness.py` runs the same QA and Suppliers as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.

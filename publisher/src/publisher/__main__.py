@@ -2,7 +2,6 @@
 
 import argparse
 import os
-import time
 import tomllib
 from datetime import timedelta
 from pathlib import Path
@@ -86,8 +85,7 @@ def main() -> None:
     if args.command == "order":
         publisher.submit(args.positions or None)
     else:
-        while publisher.work():
-            time.sleep(1)
+        publisher.work_until_done()
 
 
 if __name__ == "__main__":

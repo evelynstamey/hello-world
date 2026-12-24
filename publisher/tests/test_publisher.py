@@ -308,6 +308,56 @@ def test_after_an_outage_only_the_newest_order_asks_qa(corporation):
     assert len(asked) == 1
 
 
+def test_a_second_process_stops_while_another_is_working(corporation):
+    first = corporation.publisher
+    corporation.restart()
+    second = corporation.publisher
+    second_is_working = False
+    open_after_second = []
+
+    def qa(*arguments):
+        # The first process is working now. The second must return and leave the Orders alone.
+        nonlocal second_is_working
+        if second_is_working:
+            pytest.fail("Both processes are working")
+        second_is_working = True
+        second.work_until_done(pause=0)
+        second_is_working = False
+        open_after_second.append(len(corporation.ledger.open_orders()))
+        return fake_qa(*arguments)
+
+    corporation.qa = qa
+    first.submit()
+    first.work_until_done(pause=0)
+    assert open_after_second == [2, 1]
+    assert [len(s.started) for s in corporation.suppliers.values()] == [1, 1]
+    assert corporation.page()
+
+
+def test_an_order_submitted_as_work_ends_is_not_stranded(corporation, monkeypatch):
+    first = corporation.publisher
+    corporation.restart()
+    second = corporation.publisher
+    work = first.work
+    late = [0]
+
+    def work_then_submit():
+        still_open = work()
+        if not still_open and late:
+            # The first process has seen no open Orders, but still holds the lock.
+            second.submit([late.pop()])
+            second.work_until_done(pause=0)
+            assert len(corporation.ledger.open_orders()) == 1
+        return still_open
+
+    monkeypatch.setattr(first, "work", work_then_submit)
+    first.submit()
+    first.work_until_done(pause=0)
+    assert not late
+    assert corporation.ledger.open_orders() == []
+    assert len(corporation.suppliers["H"].started) == 2
+
+
 def test_an_unknown_position_is_refused(corporation):
     with pytest.raises(ValueError, match="No such Position"):
         corporation.publisher.submit([99])

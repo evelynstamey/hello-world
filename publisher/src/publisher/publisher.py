@@ -1,4 +1,5 @@
 import logging
+import time
 from collections.abc import Collection
 from datetime import UTC
 from datetime import datetime
@@ -14,7 +15,7 @@ log = logging.getLogger(__name__)
 
 
 class Publisher:
-    """Submit Orders from anywhere, but run `work` in one process at a time."""
+    """Submit Orders from anywhere. `work_until_done` lets only one process work at a time."""
 
     def __init__(
         self,
@@ -40,8 +41,27 @@ class Publisher:
             p for p in self._positions if only is None or p.index in only
         )
 
+    def work_until_done(self, pause: float = 1) -> None:
+        """Work until no Order is open, or stop at once if another process is working.
+
+        Stopping is safe: the other process checks for open Orders again after it releases the
+        lock, so it finds any Order that was submitted before this process tried to work.
+        """
+        while True:
+            with self._ledger.work_lock() as locked:
+                if not locked:
+                    log.warning("Another process is working and will take every Order")
+                    return
+                while self.work():
+                    time.sleep(pause)
+            if not self._ledger.open_orders():
+                return
+
     def work(self) -> int:
-        """Take every open Order as far as it can go now. Returns how many are still open."""
+        """Take every open Order as far as it can go now. Returns how many are still open.
+
+        Takes no lock, so outside tests call `work_until_done`.
+        """
         letters = self._ledger.current_letters()
         self._site.publish(letters)  # in case a crash came before this
         for order in self._ledger.open_orders():

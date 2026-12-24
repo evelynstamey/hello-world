@@ -15,4 +15,4 @@ The Supplier's half of the Contract, `contract.serve`, is shared code. A Python 
 - The Current Letter is found by a query for the newest Order, not stored, so it can never be out of date.
 - The Publisher is tested through `submit`, `work` and the published files, so its modules can change without changing the tests.
 - A bug in `contract.serve` reaches every Python Supplier at once.
-- Only one process may run `work` at a time. Running more needs a lock on each Order.
+- Only one process may run `work` at a time. Running more needs a lock on each Order. A Postgres lock enforces this: a second process stops at once, and the one already working takes any new Order.
