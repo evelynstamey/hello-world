@@ -33,9 +33,9 @@ testpaths = ["qa/tests", "publisher/tests", "tests"]
 
 [tool.coverage.run]
 source_pkgs = ["contract", "publisher", "qa", "stand_in"]
-patch = ["subprocess"] # the end-to-end tests run each Silo in its own process
+patch = ["subprocess"] # the end-to-end tests run each server in its own process
 sigterm = true
-# No single process runs every Silo.
+# No single process runs every part.
 disable_warnings = ["module-not-imported", "no-data-collected"]
 
 [tool.coverage.report]
@@ -63,12 +63,12 @@ root_packages = ["contract", "publisher", "qa", "stand_in"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Silos share only the Contract"
+name = "The Publisher, QA and Suppliers share only the Contract"
 type = "independence"
 modules = ["publisher", "qa", "stand_in"]
 
 [[tool.importlinter.contracts]]
-name = "The Contract knows no Silo"
+name = "The Contract imports no Publisher, QA or Supplier code"
 type = "forbidden"
 source_modules = ["contract"]
 forbidden_modules = ["publisher", "qa", "stand_in"]
@@ -80,7 +80,7 @@ containers = ["publisher"]
 layers = [
     "__main__",
     "publisher",
-    "fulfilment | ledger | site | silos",
+    "clients | fulfilment | ledger | site",
     "orders",
 ]
 

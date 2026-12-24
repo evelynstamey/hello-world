@@ -1,4 +1,4 @@
-"""What the Silos agree on. This is the only package they may share."""
+"""What the Publisher, QA and the Suppliers agree on, and the only package they share."""
 
 from typing import Annotated
 from typing import Literal
@@ -25,13 +25,15 @@ class Delivery(_Message):
 
 
 class OrderAttemptRequest(_Message):
+    id: str = Field(
+        min_length=1,
+        description="Made by the Publisher and different for every Order Attempt. "
+        "Starting the same one again changes nothing. "
+        "Send it to the AI Gateway with each AI call.",
+    )
     feedback: str | None = Field(
         None, description="Why the previous Order Attempt failed"
     )
-
-
-class OrderAttemptStarted(_Message):
-    id: str
 
 
 class OrderAttemptResult(_Message):

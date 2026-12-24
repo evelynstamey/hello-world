@@ -2,8 +2,8 @@
 
 import argparse
 import os
-import time
 import tomllib
+from datetime import timedelta
 from pathlib import Path
 
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -13,11 +13,11 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from publisher import Publisher
+from publisher.clients import HttpQA
+from publisher.clients import HttpSupplier
 from publisher.fulfilment import Fulfilment
 from publisher.ledger import Ledger
 from publisher.orders import positions
-from publisher.silos import HttpQA
-from publisher.silos import HttpSupplier
 from publisher.site import Site
 
 
@@ -31,6 +31,7 @@ class Settings(BaseModel):
     greeting: str
     publish_to: Path
     order_attempts: int
+    order_age_limit: float
     qa: str
     ports: dict[str, Port]
 
@@ -62,6 +63,7 @@ def build(
             suppliers, HttpQA(settings.qa), settings.order_attempts, checkpointer
         ),
         Site(settings.publish_to, settings.greeting),
+        timedelta(seconds=settings.order_age_limit),
     )
 
 
@@ -83,8 +85,7 @@ def main() -> None:
     if args.command == "order":
         publisher.submit(args.positions or None)
     else:
-        while publisher.work():
-            time.sleep(1)
+        publisher.work_until_done()
 
 
 if __name__ == "__main__":

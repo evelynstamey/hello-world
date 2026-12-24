@@ -1,4 +1,4 @@
-"""Reaches the other Silos over HTTP."""
+"""Reaches the Suppliers and QA over HTTP."""
 
 from dataclasses import dataclass
 from dataclasses import field
@@ -18,16 +18,17 @@ class HttpSupplier:
     time_limit: float
     client: httpx.Client = field(default_factory=lambda: httpx.Client(timeout=10))
 
-    def start(self, feedback: str | None) -> str:
-        body = self._call(
-            "POST", "", OrderAttemptRequest(feedback=feedback).model_dump()
-        )
-        if not isinstance(attempt_id := body.get("id"), str):
-            raise SupplierFailed("Supplier did not number the Order Attempt")
-        return attempt_id
+    def start(self, attempt_id: str, feedback: str | None) -> None:
+        request = OrderAttemptRequest(id=attempt_id, feedback=feedback)
+        self._call("POST", "", request.model_dump())
 
     def collect(self, attempt_id: str) -> object | None:
-        match self._call("GET", f"/{attempt_id}"):
+        response = self._call("GET", f"/{attempt_id}")
+        try:
+            result = response.json()
+        except ValueError:
+            result = None
+        match result:
             case {"state": "working"}:
                 return None
             case {"state": "delivered", "delivery": delivery} if delivery is not None:
@@ -39,15 +40,13 @@ class HttpSupplier:
                     "Supplier sent a result that is not in the Contract"
                 )
 
-    def _call(self, method: str, path: str, json: object = None) -> dict[str, object]:
+    def _call(self, method: str, path: str, json: object = None) -> httpx.Response:
         try:
-            response = self.client.request(
+            return self.client.request(
                 method, f"{self.url}/order-attempts{path}", json=json
-            )
-            body = response.raise_for_status().json()
-        except (httpx.HTTPError, ValueError) as error:
+            ).raise_for_status()
+        except httpx.HTTPError as error:
             raise SupplierFailed(f"Supplier could not be reached: {error}") from error
-        return body if isinstance(body, dict) else {}
 
 
 @dataclass(frozen=True)

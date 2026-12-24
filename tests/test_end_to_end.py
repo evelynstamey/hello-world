@@ -28,7 +28,7 @@ def config(tmp_path_factory, free_port):
     text = text.replace(settings["publish_to"], str(directory / "site"))
     path = directory / "ports.toml"
     path.write_text(text)
-    with harness.silos(path):
+    with harness.servers(path):
         yield path
 
 
@@ -81,7 +81,7 @@ def test_a_visitor_opens_a_provenance_record(page_url):
         browser.close()
 
 
-def test_stand_ins_honor_the_contract(config):
+def test_suppliers_honor_the_contract(config):
     runs = {
         character: subprocess.Popen(
             [sys.executable, "-m", "pytest", "-q", "contract-tests"]

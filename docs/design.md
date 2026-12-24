@@ -12,7 +12,7 @@ The product is a joke and the engineering is not. Everyone knows the right answe
 
 ## What people see
 
-- **The Greeting:** ten colorful Letters and nothing else.
+- **The Published Greeting:** ten colorful Letters and nothing else.
 - **The Trapdoor:** clicking a Letter opens its Provenance Record. The browser console prints a short memo from the Corporation linking to the repo.
 - **The Provenance Record:** recorded facts (Supplier, Order, Order Attempts, Supplier Rounds, QA rejections, tokens, cost, time) plus pre-written jokes chosen by code. No AI-written text appears in it.
 - **The Replacement Order button:** shown only to the logged-in Owner. Visitors never see it and can never submit an Order.
@@ -40,21 +40,26 @@ flowchart LR
 | **Publisher** | Gets one Letter for each Order, sends it to QA and handles failures. When a Current Letter changes, publishes the Greeting as data for the page to display. Built with LangGraph. |
 | **Suppliers** | One service per Character, in plain Python, all meeting the same Contract. |
 | **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then checks that it is readable (from week 3). |
-| **AI Gateway** | The only part holding the AI key. It identifies the caller, records tokens and cost, and enforces spending limits. |
+| **AI Gateway** | The only part holding the AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. |
 | **Sandbox runner** | The only part allowed to start containers. It runs AI-written code and returns the output. |
 | **Page** | A static React site. Displays the Current Letters and their Provenance Records. |
 | **Database** | Postgres. Holds Orders, Order Attempts, QA verdicts, costs, Approved Letters, and which one is the Current Letter in each Position. Provenance Records are built from it. |
 
 ### The Contract
 
-The Publisher starts an Order Attempt and gets back its number, then checks for the result. Nothing assumes a quick answer, because "d" works only at night. Every delivery contains:
+The Publisher makes an ID for each Order Attempt, sends it in the request that starts the work, then checks for the result. Nothing assumes a quick answer, because "d" works only at night. Every delivery contains:
 
 1. The Character
 2. A colorful SVG drawing
 3. Evidence of how it was made
 4. The time and Supplier Rounds it used
 
-The other Procurement Stats are not part of the delivery. The AI Gateway records tokens and cost, and the Publisher counts Order Attempts.
+The Order Attempt ID does two jobs ([ADR 0009](adr/0009-publisher-makes-the-order-attempt-id.md)):
+
+- **Cost:** the Supplier sends it to the AI Gateway with each AI call, so the cost of one Letter is known even when a Supplier has several Orders open.
+- **Duplicates:** a Supplier ignores a second request to start the same Order Attempt, so a Publisher that stops halfway can safely ask again.
+
+The other Procurement Stats are not part of the delivery. The AI Gateway records tokens and cost for each Order Attempt ID, and the Publisher counts Order Attempts.
 
 **To swap a Supplier:** build a service that passes the Contract tests, then change which Supplier fills that Port in a configuration file. The Publisher's code does not change.
 
@@ -84,10 +89,11 @@ A Bulk Order is one Order for each Position, and no Order waits for another ([AD
 
 ### When things go wrong
 
-1. QA rejects a Letter. AI decides whether to start another Order Attempt with feedback or give up. Code caps the number of Order Attempts.
+1. QA rejects a Letter. AI decides whether to start another Order Attempt with feedback or give up (from week 3; until then the Publisher always tries again). Code caps the number of Order Attempts. If AI is not available to decide, the Publisher gives up and the Order fails. Nothing good is lost, because QA has already rejected the Letter.
 2. Every Order Attempt has a time limit. Passing it counts as a failure, so a Supplier that never answers cannot hold an Order open forever.
-3. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
-4. If the budget is spent, all AI calls stop. The Greeting stays up.
+3. If QA cannot answer, the Order stays open and the Publisher asks again, because the Letter may be good. Every Order has an age limit of one day, counted from when it was submitted. Passing it fails the Order, so an outage cannot keep Orders open forever ([ADR 0010](adr/0010-open-orders-have-an-age-limit.md)).
+4. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
+5. If the budget is spent, all AI calls stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the budget returns.
 
 ### When Orders overlap
 
@@ -96,15 +102,16 @@ An Order for "d" can wait until night. The Owner can submit a Replacement Order 
 1. For each Position, the Approved Letter from the newest Order is the Current Letter. The time when the Owner or the schedule submits the Order sets its age. The time of QA approval does not.
 2. Each Letter records the Order that it came from, and the Provenance Record shows it.
 3. The next Bulk Order is newer, so its Approved Letters replace those from earlier Replacement Orders.
+4. When a Letter becomes the Current Letter, the Publisher closes every older open Order for that Position, because its Letter could never be shown. The closed Order counts as failed. The Publisher works on the newest Orders first, so older ones are closed before they cost more.
 
-In supply chain terms, rule 1 is **revision control**, rule 2 is **pegging**, and "d" is a **long-lead item**.
+In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d" is a **long-lead item**.
 
 ### Security
 
 - Each Supplier has its own container, identity and spending limit, and cannot reach other Suppliers.
 - Suppliers never hold the AI key and cannot start containers.
 - Sandboxed code gets no internet, no credentials, a read-only filesystem, and limits on time, memory and processes. Its container is destroyed afterward.
-- Drawings are cleaned and displayed only as images or image textures, so they cannot run scripts on the page. Cleaning must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
+- QA checks each drawing and rejects an unsafe one, but never changes it. Drawings are displayed only as images or image textures, so they cannot run scripts on the page. The check must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
 - The server checks the Owner's login on every Replacement Order. Hiding the button is not the protection.
 
 ### Budget: $50 a month
@@ -117,7 +124,7 @@ In supply chain terms, rule 1 is **revision control**, rule 2 is **pegging**, an
 
 1. **Contract tests** every Supplier must pass before filling a Port.
 2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand when a prompt or model changes, because they cost money.
-3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Greeting must survive each one.
+3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Published Greeting must survive each one. When the budget returns, only Orders less than a day old may continue.
 4. **Goodbye World:** a second Greeting that reuses e, l, o, W, r and d and adds only G, b and y as Stand-ins. Success means no changes to the Publisher's code.
 
 ## Six-week plan
@@ -127,7 +134,7 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 | Week | Build | Done when |
 |---|---|---|
 | **1** | **First, scaffolding:** prepare the repo for development. **Then:** Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins, a plain page with Provenance Records | The repo is ready to develop in, and "Hello World" ships on your laptop with no AI |
-| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Greeting is public and updates daily |
+| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Published Greeting is public and updates daily |
 | **3** | AI Gateway with spending cap; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the cap is shown to work |
 | **4** | Sandbox runner; **H** and **e** | AI-written code runs, and escape attempts fail |
 | **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
@@ -156,9 +163,9 @@ page/                 the React page
 scripts/git-hooks/    the push checks, and guards that keep agents off main
 ports.toml            which Supplier fills each Port
 compose.yaml          runs everything locally
-Dockerfile            builds one image for each Python Silo
+Dockerfile            builds one image for each Python package
 page/Dockerfile       builds the page and serves it as static files
-harness.py            runs Silos without Docker, for the tests
+harness.py            runs QA and the Suppliers without Docker, for the tests
 secrets/              local secrets, which git ignores
 docs/
 ```
@@ -168,11 +175,11 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 **Running locally**
 
 - Docker Compose runs the Publisher, seven Stand-ins, QA, Postgres and the page. The Stand-ins share one codebase, and a setting tells each container its Character.
-- `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database.
-- The Publisher is a command, not a server, so its container runs only while there is work.
+- `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Published Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database.
+- The Publisher is a command, not a server, so its container runs only while there is work. If one is already working, a second stops at once and leaves its Orders to the first ([ADR 0007](adr/0007-few-deep-modules-with-enforced-layers.md)).
 - Each Port has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route.
 - `ports.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Port's network in `compose.yaml` and change its entry in `ports.toml`.
-- The tests do not use Docker. `harness.py` runs the same Silos as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.
+- The tests do not use Docker. `harness.py` runs the same QA and Suppliers as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.
 - The Contract works over web requests, using FastAPI and Pydantic. The shared package is the source, and an OpenAPI specification is generated from it. Contract tests use only web requests, so a Supplier need not use our package.
 - The page uses React, TypeScript and Vite. In week 1 it shows plain images, with real text for screen readers.
 
@@ -188,18 +195,18 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 | When | What runs |
 |---|---|
 | At commit | Code style, secret scanning |
-| At push | Types, Silo boundaries, and the unit, database, Contract, Publisher recovery, page and end-to-end tests |
+| At push | Types, import boundaries, and the unit, database, Contract, Publisher recovery, page and end-to-end tests |
 | By hand, from week 3 | Evals |
 
 - **Code style:** copied from an existing repo. Ask the Owner which one when setting this up.
 - **Types:** Pyright, strict for `contract/` and standard elsewhere, plus TypeScript's own checker for the page.
-- **Silo boundaries:** import-linter fails the check if one part imports another's code. Only `contract/` may be shared.
+- **Import boundaries:** import-linter fails the check if one part imports another's code. Only `contract/` may be shared.
 - **Database tests** use a real Postgres. **Recovery tests** stop the Publisher in the middle of an Order and check that it resumes. **Page tests** include opening the page in a real browser and clicking a Letter.
 - The push check refuses to run with uncommitted files, so it tests what is actually pushed.
 - Coverage is reported but never blocks a push.
 - Checks run on the laptop, not on GitHub. They can therefore be skipped, and they do not prove the code works on the server.
 
-**CLAUDE.md:** about one screen. It points to CONTEXT.md, this document and the ADRs, lists the `mise` commands, and sets the hard rules: use the glossary's terms, never import across Silos, never commit secrets, never skip the push checks, never reopen an ADR without saying so, work on a branch, and ask before committing or pushing.
+**CLAUDE.md:** about one screen. It points to CONTEXT.md, this document and the ADRs, lists the `mise` commands, and sets the hard rules: use the glossary's terms, never import another part's code, never commit secrets, never skip the push checks, never reopen an ADR without saying so, work on a branch, and ask before committing or pushing.
 
 ## Left out on purpose
 
@@ -214,5 +221,5 @@ Kubernetes, AI-written jokes, live updates, Orders from Visitors and a staging e
 - **Cloud provider (week 2):** default to the one you already know, if it fits $20 a month.
 - **Tracing tool (week 3):** the database supplies the Provenance Records either way.
 - **Haiku 5.5's eyesight (week 3):** confirm it judges drawings well enough. If not, upgrade QA alone.
-- **Time limits (week 5):** choose one per Supplier. The limit for "d" must allow for a full overnight wait.
+- **Time limits (week 5):** choose one per Supplier. The limit for "d" must allow for a full overnight wait, and each must be shorter than the age limit of an Order.
 - **The pirate (week 6):** measure how often he gives up "R". If he rarely does, rewrite his instructions.

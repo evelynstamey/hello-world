@@ -12,9 +12,14 @@ _Supply chain_: Manufacturer
 _Avoid_: Company, org, system
 
 **Greeting**:
-The phrase that Visitors see. It sets the Positions and their Characters. "Hello World" is the first and "Goodbye World" is the second.
+The phrase that the Corporation must show. It sets the Positions and their Characters. "Hello World" is the first and "Goodbye World" is the second.
 _Supply chain_: Bill of materials
 _Avoid_: Page, output, message
+
+**Published Greeting**:
+The result that Visitors see: the Current Letter in every Position, with their Provenance Records. A new Greeting has none until every Position has a Current Letter.
+_Supply chain_: Finished product
+_Avoid_: Edition, output
 
 **Character**:
 One distinct symbol that a Greeting uses. "Hello World" has seven: H, e, l, o, W, r and d.
@@ -31,27 +36,23 @@ One item that a Supplier makes for one Position. Each Letter shows one Character
 _Supply chain_: Part
 _Avoid_: Glyph, component
 
-**Silo**:
-A part of the Corporation that works alone. It shares only the Contract with the other parts.
-_Avoid_: Department, team, module
-
 **Supplier**:
-A Silo that makes Letters for exactly one Character by its own peculiar method. It can use one agent, many agents or no AI. Any Supplier can be swapped for another that honors the same Contract.
+An independent part of the Corporation that makes Letters for exactly one Character by its own peculiar method. It can use one agent, many agents or no AI. Any Supplier can be swapped for another that makes the same Character and honors the same Contract. Suppliers follow the Strategy pattern, and the Publisher reaches each one through a Proxy.
 _Supply chain_: Single-source supplier
-_Avoid_: Vendor, provider, department
+_Avoid_: Silo, vendor, provider, department
 
 **Contract**:
-What every Supplier must deliver, however it works: the Character, its drawing, evidence of how it was made, and the time and Supplier Rounds it used.
+What every Supplier must honor, however it works. It has two parts. The delivery is the Character, its drawing, evidence of how it was made, and the time and Supplier Rounds it used. The protocol is the web requests that start an Order Attempt and check for its result. The messages between the Publisher and QA are not part of the Contract, although the `contract` package holds them too.
 _Supply chain_: Purchase specification
 _Avoid_: Interface, schema, API
 
 **Procurement Stats**:
-The measured cost of making one Letter: tokens, money, time, Order Attempts and Supplier Rounds. The AI Gateway records tokens and money, the Publisher counts Order Attempts, and the Supplier reports time and Supplier Rounds.
+The recorded cost of making one Letter: tokens, money, time, Order Attempts and Supplier Rounds. The AI Gateway records tokens and money for each Order Attempt ID, and the Publisher counts Order Attempts and adds up the cost of those in one Order. The Supplier reports its own time and Supplier Rounds, so those two are claims, not independent measurements.
 _Supply chain_: Landed cost
 _Avoid_: Metrics, usage
 
 **Order**:
-A request to the Publisher for one new Letter in one Position. It succeeds or fails without affecting any other Order.
+A request to the Publisher for one new Letter in one Position. It is open until it succeeds or fails. It does not affect any other Order, with one exception: when its Letter becomes the Current Letter, older open Orders for the same Position fail. An Order also fails when it passes its age limit.
 _Supply chain_: Work order
 _Avoid_: Run, job, request
 
@@ -66,7 +67,7 @@ _Supply chain_: Rush order, expedited order
 _Avoid_: Replacement, web order, regeneration
 
 **Order Attempt**:
-One try to get a Letter from a Supplier for an Order. It ends with a Letter or a failure.
+One try to get a Letter from a Supplier for an Order. It ends with a Letter or a failure. The Publisher gives each one a unique ID before it starts, and the Supplier sends that ID to the AI Gateway with each AI call.
 _Supply chain_: Purchase order
 _Avoid_: Attempt, try, retry
 
@@ -80,7 +81,7 @@ The only route from the Corporation to AI, and the only source of token and mone
 _Avoid_: Proxy, AI service
 
 **Port**:
-The Publisher's opening for one Character, always filled by exactly one Supplier. "Hello World" needs seven.
+The Publisher's opening for one Character, always filled by exactly one Supplier. "Hello World" needs seven. It is not a network port.
 _Supply chain_: Source list entry
 _Avoid_: Slot, socket, plugin
 
@@ -90,7 +91,7 @@ _Supply chain_: Interim supplier
 _Avoid_: Mock, stub, placeholder
 
 **QA**:
-The independent role that approves or rejects each Letter a Supplier delivers. Only QA can reject a Letter, and one reason is a delivery that does not obey the Contract.
+The independent role that approves or rejects each Letter a Supplier delivers. Only QA can reject a Letter, and one reason is a delivery that does not obey the Contract. A result that breaks the protocol gives QA nothing to judge, so the Publisher counts it as a failed Order Attempt.
 _Supply chain_: Incoming inspection
 _Avoid_: Reviewer, validator
 
@@ -100,17 +101,17 @@ _Supply chain_: Accepted part
 _Avoid_: Cached letter, fallback
 
 **Current Letter**:
-The Approved Letter that Visitors see in a Position. It stays until an Approved Letter from a newer Order replaces it, so a failed Order changes nothing.
+The Approved Letter that fills a Position: of all the Approved Letters for that Position, the one from the newest Order. It stays until an Approved Letter from a newer Order replaces it, so a failed Order changes nothing. Visitors see it as part of the Published Greeting.
 _Supply chain_: Installed part
 _Avoid_: Live letter, latest letter, edition
 
 **Publisher**:
-The agent responsible for filling every Position and publishing the Greeting. It is the only role accountable for more than its own Silo, but it cannot change a QA verdict.
+The agent responsible for filling every Position and publishing the Greeting. It is the only role accountable for more than its own work, but it cannot change a QA verdict. The Publisher follows the Process Manager pattern.
 _Supply chain_: Prime contractor
 _Avoid_: Orchestrator, release agent, assembler
 
 **Trapdoor**:
-A hidden way for a Visitor to get from the Greeting to the machinery behind it, without changing how the Greeting looks.
+A hidden way for a Visitor to get from the Published Greeting to the machinery behind it, without changing how the Published Greeting looks.
 _Avoid_: Easter egg, about link
 
 **Provenance Record**:
@@ -123,5 +124,21 @@ The human who runs the Corporation, and the only person who can submit a Replace
 _Avoid_: Admin, user
 
 **Visitor**:
-Anyone viewing the Greeting. A Visitor can read Provenance Records but cannot change anything.
+Anyone viewing the Published Greeting. A Visitor can read Provenance Records but cannot change anything.
 _Avoid_: User, customer
+
+## Design patterns
+
+Use these names only for the patterns, and only with the meanings here. Strategy and Proxy come from the [Refactoring Guru catalog](https://refactoring.guru/design-patterns/catalog), and [ADR 0008](docs/adr/0008-suppliers-are-strategies-behind-proxies.md) says how the code must follow them. Process Manager comes from [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/patterns/messaging/ProcessManager.html), and [ADR 0002](docs/adr/0002-langgraph-for-the-publisher-only.md) says why the Publisher is one.
+
+**Strategy**:
+The behavioral pattern that makes Suppliers interchangeable within one Port. Each Supplier is one strategy: its own method of making Letters, used by the Publisher through one shared interface. Suppliers of different Characters share that interface but cannot replace each other.
+_Avoid_: Plugin, driver
+
+**Proxy**:
+The structural pattern that lets the Publisher use a Supplier in another container as if it were local. The Proxy represents the Supplier inside the Publisher and carries each call to it. It is not the Supplier, and it is not the whole Publisher. The AI Gateway may also follow this pattern, but always call it the AI Gateway.
+_Avoid_: Wrapper, adapter
+
+**Process Manager**:
+The pattern in which one central part remembers how far each piece of work has got and chooses the next step from the last result. The Publisher does this for each Order. It directs the sequence of steps, not how a Supplier or QA does its work. The pattern alone does not survive a crash or an overnight wait: an Order does because the Publisher saves its progress in the database.
+_Avoid_: Mediator, controller, saga
