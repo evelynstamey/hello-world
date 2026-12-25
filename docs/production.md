@@ -35,6 +35,18 @@ The first two are deployments: they replace code, and make no Letters. Both run 
 
   A deployment is refused if the limit is off. Docker does not start without it.
 
+- 2 GiB of swap, before the first deployment ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)). Run this once, as root:
+
+  ```sh
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >>/etc/fstab
+  ```
+
+  The last line turns it on again after a reboot. `swapon --show` lists it when it is on.
+
 - Docker with Compose, started at boot, and an account that can use Docker and that you reach by SSH key. An account that can use Docker has full control of the server.
 - Security updates installed automatically.
 - No SSH password login, and a firewall that allows only SSH in.
@@ -102,4 +114,5 @@ If only the Keychain was changed, the Publisher is locked out but nothing is los
 ## Not built yet
 
 - The daily schedule, and a timer that runs `work`. Until then, only an `order` command and then a `work` command run on the server produce new Letters.
+- The memory limit for each container. The memory measured during the first deployment decides the limits ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)).
 - The check of the live site after each deployment. It needs the `pages.dev` addresses.

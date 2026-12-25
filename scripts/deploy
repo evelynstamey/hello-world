@@ -44,4 +44,11 @@ echo "Building and starting"
 compose="docker compose -f compose.yaml -f compose.production.yaml"
 ssh "$server" "cd hello-world && $compose --profile publisher build --quiet &&
   $compose up --detach --wait --remove-orphans"
+
+# Docker keeps the layers of old builds in its build cache, and by default lets that fill most of
+# the disk (ADR 0014). The newest are kept, so the next build stays quick. Docker's older image
+# store also keeps the old images, which hold on to the same layers.
+echo "Removing old builds"
+ssh "$server" "docker image prune --force &&
+  docker builder prune --force --max-used-space 10GB" >/dev/null
 echo "Deployed $(git rev-parse --short HEAD)"
