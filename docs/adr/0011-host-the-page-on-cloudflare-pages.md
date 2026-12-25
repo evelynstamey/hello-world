@@ -15,7 +15,6 @@ Cloudflare's documentation was checked in December 2026. It does not say whether
 
 - The free plan lists 500 deployments a month, and it is unclear whether Direct Upload counts towards them. Assume that it does. One deployment for each Position each day is at most 310 a month, which leaves 190 for Replacement Orders and changes to the page. A longer Greeting could need several Letters in each deployment.
 - The server must hold a Cloudflare API token with permission to edit Pages. We found no way to limit it to one project, so the Cloudflare account must hold nothing beyond this project, as [ADR 0003](0003-build-our-own-sandbox.md) requires of the server. Only the part that uploads the files receives the token.
-- A deployment is a whole site, so the Publisher uploads the built page together with the Greeting. Its production image therefore holds the page and Wrangler, Cloudflare's upload tool.
 - Someone who steals the token can change the page, so the Owner's kill switch includes revoking it.
 - Use static files only. Pages Functions have their own daily limit, and the page does not need them.
 - A Direct Upload project cannot switch to deploying from Git later. That would need a new project.
