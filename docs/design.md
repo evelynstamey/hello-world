@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Nothing from week 2 onward is built yet.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 has begun: the Publisher can upload to Cloudflare Pages, and `mise run deploy` is written to put the Corporation on a server ([production.md](production.md)). No server exists yet, and nothing else from week 2 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -117,8 +117,29 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 ### Budget: $50 a month
 
 - **AI: capped at $30.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers development, evals and any Supplier that needs a stronger model.
-- **Hosting: $20.** One small server plus static hosting. The provider's price must be checked before choosing.
+- **Hosting: $20.** One DigitalOcean Droplet at $12, plus tax, and Cloudflare Pages' free plan for the page.
 - **Backstop:** buy AI credits in small amounts with automatic reload turned off.
+
+### Hosting
+
+Prices and billing rules were checked in December 2026. Buy nothing until week 2 is ready to deploy.
+
+- **Server:** one Basic Droplet with a regular CPU, 2 GiB of memory and backups off. It runs everything except the page. Its price is fixed, and its charges stop adding up after 28 days' use in a month. Avoid v5 Droplets, which have no monthly cap.
+- **Page:** Cloudflare Pages' free plan, with no payment card attached ([ADR 0011](adr/0011-host-the-page-on-cloudflare-pages.md)). It is apart from the server, as [ADR 0004](adr/0004-publish-the-greeting-as-static-files.md) requires.
+
+DigitalOcean's spend alerts do not cap spending, and we found no account-wide limit. These limits do the work instead:
+
+- **Traffic:** the Droplet includes 2,000 GiB of outbound traffic a month, and more costs $0.01 per GiB. Limit the server's outbound speed to 5 Mbps before deploying any code. That is at most about 1,560 GiB a month, containers included. Someone with full control of the server could remove the limit, so it protects against bugs more than break-ins.
+- **Account access:** never put a DigitalOcean API key on the server, because a bug or a thief could use it to create more resources.
+- **Alert:** set one at $15, as a warning only.
+
+There is no automatic kill switch, because it would need that API key. The Owner has a manual one:
+
+1. Power off the Droplet from DigitalOcean's website. This stops its traffic and all the code on it. Billing continues and the data is kept.
+2. If the AI key or the Cloudflare token might be stolen, disable the key in the Claude Console and revoke the token in Cloudflare.
+3. Destroy the Droplet only to end its charges or because it can no longer be trusted. This deletes the database, including every Order and Letter, unless there is a copy elsewhere.
+
+The Published Greeting stays up throughout, but a thief with the Cloudflare token can change it until the token is revoked.
 
 ## How we prove it works
 
@@ -134,7 +155,7 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 | Week | Build | Done when |
 |---|---|---|
 | **1** | **First, scaffolding:** prepare the repo for development. **Then:** Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins, a plain page with Provenance Records | The repo is ready to develop in, and "Hello World" ships on your laptop with no AI |
-| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Published Greeting is public and updates daily |
+| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Published Greeting is public and updates daily, the server's speed limit is shown to work, and everything restarts after the Droplet is powered off |
 | **3** | AI Gateway with spending cap; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the cap is shown to work |
 | **4** | Sandbox runner; **H** and **e** | AI-written code runs, and escape attempts fail |
 | **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
@@ -160,9 +181,12 @@ publisher/            the LangGraph Publisher
 qa/                   checks on each Letter
 suppliers/stand-in/   one codebase, run seven times
 page/                 the React page
+publisher/wrangler/   the version of Cloudflare's upload tool
+scripts/deploy        puts merged code and the secrets on the server
 scripts/git-hooks/    the push checks, and guards that keep agents off main
 ports.toml            which Supplier fills each Port
 compose.yaml          runs everything locally
+compose.production.yaml  what production changes
 Dockerfile            builds one image for each Python package
 page/Dockerfile       builds the page and serves it as static files
 harness.py            runs QA and the Suppliers without Docker, for the tests
@@ -185,6 +209,7 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 
 **Secrets**
 
+- In production they come from the Owner's Keychain and stay in a private folder on the server ([ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md)). The rest of this list is about running locally.
 - Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Week 1 has just the database password, which only Postgres and the Publisher receive.
 - `mise run setup` and `mise run up` create a random password if there is none, and never replace one. Postgres stores it when the database is first created, so a lost password means starting again with `docker compose down --volumes`, which deletes every Order and Letter.
 - From week 3, only the AI Gateway receives the AI key.
@@ -215,10 +240,8 @@ Kubernetes, AI-written jokes, live updates, Orders from Visitors and a staging e
 ## To settle during the build
 
 - **Repo layout (week 3):** the folder layout agreed for week 1 is provisional. Revisit it when the first real Suppliers are added.
-- **GitHub Actions (week 2):** decide whether deployment, or running the checks on Linux, justifies it.
-- **Secrets on the server (week 2):** choose how they are stored, alongside the cloud provider.
+- **GitHub Actions:** not used for deployment ([ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md)). Decide later whether running the checks on Linux justifies it.
 - **Test coverage (week 3):** decide whether to set a target once there is real code to judge.
-- **Cloud provider (week 2):** default to the one you already know, if it fits $20 a month.
 - **Tracing tool (week 3):** the database supplies the Provenance Records either way.
 - **Haiku 5.5's eyesight (week 3):** confirm it judges drawings well enough. If not, upgrade QA alone.
 - **Time limits (week 5):** choose one per Supplier. The limit for "d" must allow for a full overnight wait, and each must be shorter than the age limit of an Order.

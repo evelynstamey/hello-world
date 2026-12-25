@@ -45,6 +45,10 @@ echo "The Greeting is at http://127.0.0.1:8080. Stop everything with: mise run d
 description = "Stop everything that `up` started, and keep the database"
 run = "docker compose --profile publisher down --remove-orphans"
 
+[tasks.deploy]
+description = "Put merged code on the server and start it (needs docs/production.md)"
+run = "scripts/deploy"
+
 [tasks.test]
 description = "Run every test and report coverage (needs Postgres 17 on the PATH, and Chrome)"
 depends = ["test-parts", "test-end-to-end"]

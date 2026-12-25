@@ -18,6 +18,9 @@ from publisher.clients import HttpSupplier
 from publisher.fulfilment import Fulfilment
 from publisher.ledger import Ledger
 from publisher.orders import positions
+from publisher.site import CloudflarePages
+from publisher.site import Folder
+from publisher.site import Home
 from publisher.site import Site
 
 
@@ -34,6 +37,24 @@ class Settings(BaseModel):
     order_age_limit: float
     qa: str
     ports: dict[str, Port]
+
+
+def secret(name: str) -> str | None:
+    """The contents of the file that the variable `name`_FILE points at, if it is set."""
+    path = os.environ.get(f"{name}_FILE")
+    return Path(path).read_text().strip() if path else None
+
+
+def home(folder: Path) -> Home:
+    """Cloudflare Pages if a project is named, as in production. Otherwise `folder`."""
+    if not (project := os.environ.get("CLOUDFLARE_PAGES_PROJECT")):
+        return Folder(folder)
+    account_id = secret("CLOUDFLARE_ACCOUNT_ID")
+    api_token = secret("CLOUDFLARE_API_TOKEN")
+    if not (account_id and api_token):
+        raise SystemExit("CLOUDFLARE_PAGES_PROJECT is set, but a secret is missing")
+    page = Path(os.environ["PAGE"])
+    return CloudflarePages(page, folder / "deployed", project, account_id, api_token)
 
 
 def build(
@@ -62,7 +83,7 @@ def build(
         Fulfilment(
             suppliers, HttpQA(settings.qa), settings.order_attempts, checkpointer
         ),
-        Site(settings.publish_to, settings.greeting),
+        Site(home(settings.publish_to), settings.greeting),
         timedelta(seconds=settings.order_age_limit),
     )
 
@@ -79,9 +100,7 @@ def main() -> None:
     args = parser.parse_args()
 
     settings = Settings.model_validate(tomllib.loads(args.config.read_text()))
-    password_file = os.environ.get("DATABASE_PASSWORD_FILE")
-    password = Path(password_file).read_text().strip() if password_file else None
-    publisher = build(settings, os.environ["DATABASE_URL"], password)
+    publisher = build(settings, os.environ["DATABASE_URL"], secret("DATABASE_PASSWORD"))
     if args.command == "order":
         publisher.submit(args.positions or None)
     else:

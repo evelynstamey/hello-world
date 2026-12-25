@@ -1,17 +1,21 @@
 import logging
 import time
 from collections.abc import Collection
+from collections.abc import Sequence
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
 from publisher.fulfilment import Fulfilment
 from publisher.ledger import Ledger
+from publisher.orders import Letter
 from publisher.orders import positions
 from publisher.orders import reason_to_close
 from publisher.site import Site
 
 log = logging.getLogger(__name__)
+
+_PUBLISH_AGAIN_AFTER = 60  # seconds
 
 
 class Publisher:
@@ -30,6 +34,7 @@ class Publisher:
         self._fulfilment = fulfilment
         self._site = site
         self._order_age_limit = order_age_limit
+        self._publish_after = 0.0
 
     def submit(self, only: Collection[int] | None = None) -> None:
         """Submit a Bulk Order, or one Order for each Position in `only`."""
@@ -46,6 +51,8 @@ class Publisher:
 
         Stopping is safe: the other process checks for open Orders again after it releases the
         lock, so it finds any Order that was submitted before this process tried to work.
+
+        Raises if the Published Greeting is still out of date at the end. The next call publishes it.
         """
         while True:
             with self._ledger.work_lock() as locked:
@@ -54,7 +61,10 @@ class Publisher:
                     return
                 while self.work():
                     time.sleep(pause)
+                published = self._publish(self._ledger.current_letters(), now=True)
             if not self._ledger.open_orders():
+                if not published:
+                    raise RuntimeError("The Published Greeting is out of date")
                 return
 
     def work(self) -> int:
@@ -63,7 +73,7 @@ class Publisher:
         Takes no lock, so outside tests call `work_until_done`.
         """
         letters = self._ledger.current_letters()
-        self._site.publish(letters)  # in case a crash came before this
+        self._publish(letters)  # in case a crash or a failure came before this
         for order in self._ledger.open_orders():
             try:
                 reason = reason_to_close(
@@ -81,5 +91,20 @@ class Publisher:
                 self._ledger.settle(order, settled)
                 self._fulfilment.forget(order)
                 letters = self._ledger.current_letters()
-                self._site.publish(letters)
+                self._publish(letters)
         return len(self._ledger.open_orders())
+
+    def _publish(self, letters: Sequence[Letter], now: bool = False) -> bool:
+        """Returns whether it worked. A failure must not stop work on the Orders.
+
+        After a failure it waits before it tries again, unless told to try `now`.
+        """
+        if not now and time.monotonic() < self._publish_after:
+            return False
+        try:
+            self._site.publish(letters)
+        except Exception:
+            log.exception("The Greeting was not published and will be tried again")
+            self._publish_after = time.monotonic() + _PUBLISH_AGAIN_AFTER
+            return False
+        return True

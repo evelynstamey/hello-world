@@ -1,0 +1,50 @@
+# What production changes. `mise run deploy` adds this file to compose.yaml on the server.
+#
+# The secrets are in a folder beside the code, because each deployment replaces the code
+# (ADR 0012). `restart: always` brings everything back after a crash or a reboot.
+services:
+  # Cloudflare hosts the page (ADR 0011), so the Publisher uploads it with the Greeting.
+  publisher:
+    image: hello-world/publisher-with-page
+    build:
+      target: publisher-with-page
+    environment:
+      CLOUDFLARE_PAGES_PROJECT: hello-world
+      CLOUDFLARE_ACCOUNT_ID_FILE: /run/secrets/cloudflare_account_id
+      CLOUDFLARE_API_TOKEN_FILE: /run/secrets/cloudflare_api_token
+    secrets: [cloudflare_account_id, cloudflare_api_token]
+    networks: [internet]
+
+  page:
+    profiles: [local]
+
+  database:
+    restart: always
+  qa:
+    restart: always
+  supplier-h:
+    restart: always
+  supplier-e:
+    restart: always
+  supplier-l:
+    restart: always
+  supplier-o:
+    restart: always
+  supplier-w:
+    restart: always
+  supplier-r:
+    restart: always
+  supplier-d:
+    restart: always
+
+# The Publisher's only route out, and nothing else joins it.
+networks:
+  internet:
+
+secrets:
+  database_password:
+    file: ../hello-world-secrets/database_password
+  cloudflare_account_id:
+    file: ../hello-world-secrets/cloudflare_account_id
+  cloudflare_api_token:
+    file: ../hello-world-secrets/cloudflare_api_token

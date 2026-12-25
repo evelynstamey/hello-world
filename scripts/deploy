@@ -1,0 +1,55 @@
+#!/bin/sh
+# Puts the merged code and the secrets on the server, and starts the Corporation there.
+# docs/production.md says what the laptop and the server need first.
+set -eu
+
+server=hello-world # a Host in ~/.ssh/config
+secrets=hello-world-secrets # in the account's home folder, beside the code
+
+refuse() {
+  echo "Deployment refused: $1" >&2
+  exit 1
+}
+
+[ -z "$(git status --porcelain)" ] || refuse "there are uncommitted files."
+git fetch --quiet origin main
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] ||
+  refuse "only merged code is deployed. Check out origin/main first."
+
+# Read every secret before changing anything on the server.
+read_secret() {
+  security find-generic-password -s hello-world -a "$1" -w 2>/dev/null ||
+    refuse "the Keychain has no $1. See docs/production.md."
+}
+database_password=$(read_secret database_password)
+cloudflare_account_id=$(read_secret cloudflare_account_id)
+cloudflare_api_token=$(read_secret cloudflare_api_token)
+
+# Extra traffic costs money and nothing at DigitalOcean caps it, so no code runs without this.
+ssh "$server" 'tc qdisc show dev "$(ip route show default | cut -d " " -f 5)"' |
+  grep -q "^qdisc tbf .*root.* rate 5Mbit " ||
+  refuse "the server's outbound speed limit is not on."
+
+# Sent as input, not as arguments, which other programs on the server could read. The files are
+# readable by all because containers run as other users. The folder is what keeps them private.
+send_secret() {
+  printf %s "$2" | ssh "$server" \
+    "cat >$secrets/$1.new && chmod 444 $secrets/$1.new && mv -f $secrets/$1.new $secrets/$1"
+}
+echo "Sending the secrets"
+ssh "$server" "mkdir -p $secrets && chmod 700 $secrets"
+send_secret database_password "$database_password"
+send_secret cloudflare_account_id "$cloudflare_account_id"
+send_secret cloudflare_api_token "$cloudflare_api_token"
+
+echo "Sending the code"
+git archive HEAD | ssh "$server" \
+  "rm -rf hello-world.new && mkdir hello-world.new && tar -x -C hello-world.new &&
+   rm -rf hello-world && mv hello-world.new hello-world"
+
+# Built on the server, because its processor is not the laptop's.
+echo "Building and starting"
+compose="docker compose -f compose.yaml -f compose.production.yaml"
+ssh "$server" "cd hello-world && $compose --profile publisher build --quiet &&
+  $compose up --detach --wait --remove-orphans && $compose run --rm publisher work"
+echo "Deployed $(git rev-parse --short HEAD)"

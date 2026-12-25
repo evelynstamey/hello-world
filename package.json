@@ -1,4 +1,6 @@
 {
+  "name": "hello-world",
+  "private": true,
   "devDependencies": {
     "prettier": "3.7.3"
   }

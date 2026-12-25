@@ -22,6 +22,7 @@ from publisher import Publisher
 from publisher.fulfilment import Fulfilment
 from publisher.ledger import Ledger
 from publisher.orders import SupplierFailed
+from publisher.site import Folder
 from publisher.site import Site
 
 WORKING = None
@@ -73,10 +74,11 @@ def fake_qa(character: str, delivery: object) -> Verdict:
 
 
 class Corporation:
-    def __init__(self, database_url, directory, qa=fake_qa):
+    def __init__(self, database_url, directory, qa=fake_qa, home=None):
         # Two Positions, "H" and "i". A fresh name for each test keeps the Orders apart.
         self.greeting = "H i" + " " * (uuid4().int % 10**6)
         self.database_url, self.directory, self.qa = database_url, directory, qa
+        self.home = home or Folder(directory)
         self.suppliers = {character: FakeSupplier(character) for character in "Hi"}
         self.age_limit = timedelta(days=1)
         self.connections = []
@@ -95,7 +97,7 @@ class Corporation:
             self.greeting,
             self.ledger,
             Fulfilment(self.suppliers, lambda *a: self.qa(*a), 3, checkpointer),
-            Site(self.directory, self.greeting),
+            Site(self.home, self.greeting),
             self.age_limit,
         )
 
@@ -361,3 +363,61 @@ def test_an_order_submitted_as_work_ends_is_not_stranded(corporation, monkeypatc
 def test_an_unknown_position_is_refused(corporation):
     with pytest.raises(ValueError, match="No such Position"):
         corporation.publisher.submit([99])
+
+
+class UnreliableHome(Folder):
+    """A Folder that can be down, and counts how often it is used."""
+
+    def __init__(self, directory):
+        super().__init__(directory)
+        self.down, self.tries = False, 0
+
+    def update(self, files):
+        self.tries += 1
+        if self.down:
+            raise ConnectionError("No route to the site")
+        super().update(files)
+
+
+@pytest.fixture
+def unreliable(database_url, tmp_path):
+    home = UnreliableHome(tmp_path / "site")
+    corporation = Corporation(database_url, tmp_path / "site", home=home)
+    yield corporation
+    for connection in corporation.connections:
+        connection.close()
+
+
+def test_an_outage_at_the_site_does_not_stop_work_on_orders(unreliable):
+    unreliable.home.down = True
+    unreliable.publisher.submit()
+    with pytest.raises(RuntimeError, match="out of date"):
+        unreliable.publisher.work_until_done(pause=0)
+    assert not unreliable.ledger.open_orders()
+
+    unreliable.home.down = False
+    unreliable.publisher.work_until_done(pause=0)
+    assert [letter["character"] for letter in unreliable.page()] == ["H", "i"]
+
+
+def test_waiting_for_an_order_writes_nothing_again(unreliable):
+    unreliable.publisher.submit()
+    unreliable.work_until_settled()
+    before = unreliable.home.tries
+    unreliable.suppliers["H"].held.add(1)
+    unreliable.publisher.submit([0])
+    for _ in range(5):
+        assert unreliable.publisher.work() == 1
+    assert unreliable.home.tries == before
+
+
+def test_an_outage_at_the_site_is_not_hammered(unreliable):
+    unreliable.publisher.submit()
+    unreliable.work_until_settled()
+    unreliable.home.down = True
+    unreliable.publisher.submit([0])
+    unreliable.work_until_settled()
+    before = unreliable.home.tries
+    for _ in range(5):
+        unreliable.publisher.work()
+    assert unreliable.home.tries == before
