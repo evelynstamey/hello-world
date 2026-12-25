@@ -15,7 +15,7 @@ The product is a joke and the engineering is not. Everyone knows the right answe
 - **The Published Greeting:** ten colorful Letters and nothing else.
 - **The Trapdoor:** clicking a Letter opens its Provenance Record. The browser console prints a short memo from the Corporation linking to the repo.
 - **The Provenance Record:** recorded facts (Supplier, Order, Order Attempts, Supplier Rounds, QA rejections, tokens, cost, time) plus pre-written jokes chosen by code. No AI-written text appears in it.
-- **The Replacement Order button:** shown only to the logged-in Owner. Visitors never see it and can never submit an Order.
+- **No way to order:** the page has no button or login, so a Visitor can never submit an Order. The Owner submits [Replacement Orders](#replacement-orders) by typing a command on the server.
 
 ## How it works
 
@@ -95,6 +95,15 @@ A Bulk Order is one Order for each Position, and no Order waits for another ([AD
 4. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
 5. If the budget is spent, all AI calls stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the budget returns.
 
+### Replacement Orders
+
+The Owner connects to the server over SSH and runs two of the Publisher's commands, which week 1 already built:
+
+1. `order 4` submits an Order for one Position. Positions count from 0 and skip the space, so 4 is the first "o". Without a number, `order` submits a Bulk Order.
+2. `work` fulfils every open Order. If the Publisher is already working, this stops at once, and the working one takes the new Order.
+
+There is no button, because it would need a login or a private page on the server, and only the Owner would use it.
+
 ### When Orders overlap
 
 An Order for "d" can wait until night. The Owner can submit a Replacement Order for the same Position during that time.
@@ -112,7 +121,7 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 - Suppliers never hold the AI key and cannot start containers.
 - Sandboxed code gets no internet, no credentials, a read-only filesystem, and limits on time, memory and processes. Its container is destroyed afterward.
 - QA checks each drawing and rejects an unsafe one, but never changes it. Drawings are displayed only as images or image textures, so they cannot run scripts on the page. The check must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
-- The server checks the Owner's login on every Replacement Order. Hiding the button is not the protection.
+- The server accepts connections from the internet only over SSH, and only with the Owner's key. This is what stops anyone else from submitting an Order.
 
 ### Budget: $50 a month
 
@@ -155,7 +164,7 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 | Week | Build | Done when |
 |---|---|---|
 | **1** | **First, scaffolding:** prepare the repo for development. **Then:** Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins, a plain page with Provenance Records | The repo is ready to develop in, and "Hello World" ships on your laptop with no AI |
-| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Published Greeting is public and updates daily, the server's speed limit is shown to work, and everything restarts after the Droplet is powered off |
+| **2** | Server, deployment pipeline, daily schedule, Replacement Orders over SSH | The Published Greeting is public and updates daily, the server's speed limit is shown to work, and everything restarts after the Droplet is powered off |
 | **3** | AI Gateway with spending cap; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the cap is shown to work |
 | **4** | Sandbox runner; **H** and **e** | AI-written code runs, and escape attempts fail |
 | **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
@@ -163,7 +172,7 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 
 **If time runs short,** cut in this order: the GPU effect, then **r**, then **e**, then **o**. Ports without a real Supplier keep Stand-ins. Do not cut the sandbox, the judge tests or **d**, because they are the heart of the project.
 
-Weeks 1, 2 and 5 are the tightest. If scaffolding runs long, finish the Provenance Records in week 2. If week 2 slips, move the Replacement Order button to week 3.
+Weeks 1, 2 and 5 are the tightest. If scaffolding runs long, finish the Provenance Records in week 2.
 
 ### Week 1 scaffolding
 
