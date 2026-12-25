@@ -16,10 +16,12 @@ export type Letter = {
 
 export type Greeting = { text: string; words: Letter[][] };
 
-const DATA = `${import.meta.env.BASE_URL}data/`;
+// In production the data is another site (ADR 0013). Locally it is beside the page.
+const DATA: string =
+  import.meta.env.VITE_DATA_URL ?? `${import.meta.env.BASE_URL}data`;
 
 export async function loadGreeting(): Promise<Greeting> {
-  const response = await fetch(`${DATA}greeting.json`, { cache: "no-cache" });
+  const response = await fetch(`${DATA}/greeting.json`, { cache: "no-cache" });
   if (!response.ok)
     throw new Error(`The Greeting is missing (${response.status})`);
   const { greeting, letters }: { greeting: string; letters: Letter[] } =
@@ -27,7 +29,7 @@ export async function loadGreeting(): Promise<Greeting> {
 
   const remaining = letters.map((letter) => ({
     ...letter,
-    drawing: DATA + letter.drawing,
+    drawing: `${DATA}/${letter.drawing}`,
   }));
   const words = greeting.trim().split(/\s+/);
   return {

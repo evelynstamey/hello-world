@@ -57,7 +57,7 @@ _Supply chain_: Work order
 _Avoid_: Run, job, request
 
 **Bulk Order**:
-The set of Orders that the daily schedule submits together, one for each Position. The Publisher handles each one separately.
+A set of Orders submitted together, one for each Position. The daily schedule submits one each day, and the Owner can submit one by hand. The Publisher handles each Order separately.
 _Supply chain_: Scheduled replenishment order
 _Avoid_: Daily run, refresh
 
@@ -79,6 +79,10 @@ _Avoid_: Attempt, iteration, loop
 **AI Gateway**:
 The only route from the Corporation to AI, and the only source of token and money figures.
 _Avoid_: Proxy, AI service
+
+**AI Budget**:
+The most that the Corporation may spend on AI in one calendar month. Hosting is not part of it.
+_Avoid_: Budget, cap
 
 **Port**:
 The Publisher's opening for one Character, always filled by exactly one Supplier. "Hello World" needs seven. It is not a network port.

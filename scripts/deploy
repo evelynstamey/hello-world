@@ -1,0 +1,54 @@
+#!/bin/sh
+# Puts the merged code and the secrets on the server, and starts the Corporation there.
+# docs/production.md says what the laptop and the server need first.
+#
+# It publishes nothing. The page has its own command, scripts/deploy-page, and open Orders wait
+# for the Publisher's next `work` (ADR 0013).
+set -eu
+. "$(dirname "$0")/deploy-checks"
+
+server=hello-world # a Host in ~/.ssh/config
+secrets=hello-world-secrets # in the account's home folder, beside the code
+
+require_merged_code
+
+# Read every secret before changing anything on the server.
+database_password=$(read_secret database_password)
+cloudflare_account_id=$(read_secret cloudflare_account_id)
+cloudflare_api_token=$(read_secret cloudflare_api_token)
+
+# Extra traffic costs money and nothing at DigitalOcean caps it, so no code runs without this.
+ssh "$server" 'tc qdisc show dev "$(ip route show default | cut -d " " -f 5)"' |
+  grep -q "^qdisc tbf .*root.* rate 5Mbit " ||
+  refuse "the server's outbound speed limit is not on."
+
+# Sent as input, not as arguments, which other programs on the server could read. The files are
+# readable by all because containers run as other users. The folder is what keeps them private.
+send_secret() {
+  printf %s "$2" | ssh "$server" \
+    "cat >$secrets/$1.new && chmod 444 $secrets/$1.new && mv -f $secrets/$1.new $secrets/$1"
+}
+echo "Sending the secrets"
+ssh "$server" "mkdir -p $secrets && chmod 700 $secrets"
+send_secret database_password "$database_password"
+send_secret cloudflare_account_id "$cloudflare_account_id"
+send_secret cloudflare_api_token "$cloudflare_api_token"
+
+echo "Sending the code"
+git archive HEAD | ssh "$server" \
+  "rm -rf hello-world.new && mkdir hello-world.new && tar -x -C hello-world.new &&
+   rm -rf hello-world && mv hello-world.new hello-world"
+
+# Built on the server, because its processor is not the laptop's.
+echo "Building and starting"
+compose="docker compose -f compose.yaml -f compose.production.yaml"
+ssh "$server" "cd hello-world && $compose --profile publisher build --quiet &&
+  $compose up --detach --wait --remove-orphans"
+
+# Docker keeps the layers of old builds in its build cache, and by default lets that fill most of
+# the disk (ADR 0014). The newest are kept, so the next build stays quick. Docker's older image
+# store also keeps the old images, which hold on to the same layers.
+echo "Removing old builds"
+ssh "$server" "docker image prune --force &&
+  docker builder prune --force --max-used-space 10GB" >/dev/null
+echo "Deployed $(git rev-parse --short HEAD)"

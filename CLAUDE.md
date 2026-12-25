@@ -17,13 +17,15 @@ mise run check    # every commit hook, then import boundaries and types
 mise run test     # every test, with a real Postgres and Chrome
 mise run up       # publish the Greeting and show it at http://127.0.0.1:8080
 mise run down     # stop what `up` started, and keep the database
+mise run deploy   # put merged code on the server (docs/production.md); ask the Owner first
+mise run deploy-page   # upload the merged page to Cloudflare; ask the Owner first
 ```
 
 - Work is done when `check` and `test` both pass.
 - `check` also formats, so it fails once when it changes a file. Stage the changes and run it again. It always fails on `main`, because of the branch hook.
 - A push runs the types, import boundaries and every test. It needs a clean working tree with the pushed branch checked out.
 - `up` needs Docker running. `test` uses no Docker, but needs Google Chrome, and Postgres 17's `initdb` and `postgres` on the PATH.
-- No test covers `compose.yaml` or the Dockerfiles. After changing them, run `mise run up` and open the page.
+- No test covers `compose.yaml`, `compose.production.yaml`, the deploy scripts or the Dockerfiles. After changing them, run `mise run up` and open the page.
 - After changing `scripts/git-hooks/`, run `mise run setup` to install the change.
 - To test one Supplier against the Contract, start it, then run `uv run pytest contract-tests --supplier <url> --character <character>`.
 
@@ -33,6 +35,6 @@ mise run down     # stop what `up` started, and keep the database
 - **Boundaries:** the Publisher, QA and each Supplier import only their own code and `contract`. When two of them need the same thing, it goes through the Contract or is written twice.
 - **Swapping a Supplier** changes `ports.toml` and nothing in the Publisher.
 - **ADRs are settled.** If work conflicts with one, say so and ask before going further.
-- **Secrets** live only in `secrets/`, which git ignores. This repo will be public, so everything committed is published. There is no `.env` file.
+- **Secrets** live only in `secrets/`, which git ignores, or for production in the Owner's Keychain and a private folder on the server. This repo will be public, so everything committed is published. There is no `.env` file.
 - **Git:** work on a short-lived branch and merge through a pull request, which the Owner merges. Ask before each commit and each push.
 - **Hooks** always run in full. When one fails, fix the cause.

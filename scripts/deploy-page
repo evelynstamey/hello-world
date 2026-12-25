@@ -1,0 +1,31 @@
+#!/bin/sh
+# Builds the merged page on this laptop and uploads it to Cloudflare (ADR 0013). It never touches
+# the server or the Greeting. docs/production.md says what the laptop and Cloudflare need first.
+set -eu
+. "$(dirname "$0")/deploy-checks"
+
+# The address of the hello-world-data project, such as https://example.pages.dev, with no slash at
+# the end. Copy it from Cloudflare and never guess it: a guess could be a stranger's site.
+data_url=
+
+[ -n "$data_url" ] || refuse "scripts/deploy-page has no address for the data. See docs/production.md."
+require_merged_code
+cloudflare_account_id=$(read_secret cloudflare_account_id)
+cloudflare_api_token=$(read_secret cloudflare_api_token)
+
+# Without this, a wrong address or an empty project would replace a working page with a blank one.
+curl --fail --silent --show-error --output /dev/null "$data_url/greeting.json" ||
+  refuse "no Greeting is published at $data_url."
+
+echo "Building"
+npm ci --prefix page --silent
+VITE_DATA_URL=$data_url npm run build --prefix page --silent
+
+# The Publisher's version of Wrangler, so that only one is kept up to date.
+echo "Uploading"
+npm ci --prefix publisher/wrangler --ignore-scripts --silent
+CLOUDFLARE_ACCOUNT_ID=$cloudflare_account_id CLOUDFLARE_API_TOKEN=$cloudflare_api_token \
+  WRANGLER_SEND_METRICS=false CI=true \
+  publisher/wrangler/node_modules/.bin/wrangler pages deploy page/dist \
+  --project-name hello-world --branch main
+echo "Deployed the page from $(git rev-parse --short HEAD)"

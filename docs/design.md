@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Nothing from week 2 onward is built yet.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 has begun: the Publisher can upload the Greeting's data to Cloudflare Pages, `mise run deploy` is written to put the Corporation on a server, and `mise run deploy-page` to upload the page ([production.md](production.md)). No server or Cloudflare project exists yet, and nothing else from week 2 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -15,7 +15,7 @@ The product is a joke and the engineering is not. Everyone knows the right answe
 - **The Published Greeting:** ten colorful Letters and nothing else.
 - **The Trapdoor:** clicking a Letter opens its Provenance Record. The browser console prints a short memo from the Corporation linking to the repo.
 - **The Provenance Record:** recorded facts (Supplier, Order, Order Attempts, Supplier Rounds, QA rejections, tokens, cost, time) plus pre-written jokes chosen by code. No AI-written text appears in it.
-- **The Replacement Order button:** shown only to the logged-in Owner. Visitors never see it and can never submit an Order.
+- **No way to order:** the page has no button or login, so a Visitor can never submit an Order. The Owner submits [Replacement Orders](#replacement-orders) by typing a command on the server.
 
 ## How it works
 
@@ -40,9 +40,9 @@ flowchart LR
 | **Publisher** | Gets one Letter for each Order, sends it to QA and handles failures. When a Current Letter changes, publishes the Greeting as data for the page to display. Built with LangGraph. |
 | **Suppliers** | One service per Character, in plain Python, all meeting the same Contract. |
 | **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then checks that it is readable (from week 3). |
-| **AI Gateway** | The only part holding the AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. |
+| **AI Gateway** | The only part holding an AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. The server and the laptop each run one, with different keys ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)). |
 | **Sandbox runner** | The only part allowed to start containers. It runs AI-written code and returns the output. |
-| **Page** | A static React site. Displays the Current Letters and their Provenance Records. |
+| **Page** | A static React site. Displays the Current Letters and their Provenance Records. It is deployed apart from everything else ([ADR 0013](adr/0013-deploy-the-page-apart-from-the-server.md)). |
 | **Database** | Postgres. Holds Orders, Order Attempts, QA verdicts, costs, Approved Letters, and which one is the Current Letter in each Position. Provenance Records are built from it. |
 
 ### The Contract
@@ -93,7 +93,16 @@ A Bulk Order is one Order for each Position, and no Order waits for another ([AD
 2. Every Order Attempt has a time limit. Passing it counts as a failure, so a Supplier that never answers cannot hold an Order open forever.
 3. If QA cannot answer, the Order stays open and the Publisher asks again, because the Letter may be good. Every Order has an age limit of one day, counted from when it was submitted. Passing it fails the Order, so an outage cannot keep Orders open forever ([ADR 0010](adr/0010-open-orders-have-an-age-limit.md)).
 4. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
-5. If the budget is spent, all AI calls stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the budget returns.
+5. If production's share of the AI Budget is spent, all AI calls in production stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the calls resume.
+
+### Replacement Orders
+
+The Owner connects to the server over SSH and runs two of the Publisher's commands, which week 1 already built:
+
+1. `order 4` submits an Order for one Position. Positions count from 0 and skip the space, so 4 is the first "o". Without a number, `order` submits a Bulk Order.
+2. `work` fulfils every open Order. If the Publisher is already working, this stops at once, and the working one takes the new Order.
+
+There is no button, because it would need a login or a private page on the server, and only the Owner would use it.
 
 ### When Orders overlap
 
@@ -109,23 +118,25 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 ### Security
 
 - Each Supplier has its own container, identity and spending limit, and cannot reach other Suppliers.
-- Suppliers never hold the AI key and cannot start containers.
+- Suppliers never hold an AI key and cannot start containers.
 - Sandboxed code gets no internet, no credentials, a read-only filesystem, and limits on time, memory and processes. Its container is destroyed afterward.
 - QA checks each drawing and rejects an unsafe one, but never changes it. Drawings are displayed only as images or image textures, so they cannot run scripts on the page. The check must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
-- The server checks the Owner's login on every Replacement Order. Hiding the button is not the protection.
+- The server accepts connections from the internet only over SSH, and only with the Owner's key. This is what stops anyone else from submitting an Order.
 
-### Budget: $50 a month
+### Monthly budget: $50
 
-- **AI: capped at $30.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers development, evals and any Supplier that needs a stronger model.
+- **AI Budget: $30.** Two workspaces in the Claude Console divide it, each with its own key and a monthly limit that Anthropic enforces ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)):
+  - **Production: $10.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers any Supplier that needs a stronger model.
+  - **Development: $20.** This includes evals.
 - **Hosting: $20.** One DigitalOcean Droplet at $12, plus tax, and Cloudflare Pages' free plan for the page.
-- **Backstop:** buy AI credits in small amounts with automatic reload turned off.
+- **Backstop:** buy at most $30 of AI credits at a time, with automatic reload turned off. Both workspaces spend the same credits, so before running evals, check that the balance covers what both may still spend that month.
 
 ### Hosting
 
 Prices and billing rules were checked in December 2026. Buy nothing until week 2 is ready to deploy.
 
 - **Server:** one Basic Droplet with a regular CPU, 2 GiB of memory and backups off. It runs everything except the page. Its price is fixed, and its charges stop adding up after 28 days' use in a month. Avoid v5 Droplets, which have no monthly cap.
-- **Page:** Cloudflare Pages' free plan, with no payment card attached ([ADR 0011](adr/0011-host-the-page-on-cloudflare-pages.md)). It is apart from the server, as [ADR 0004](adr/0004-publish-the-greeting-as-static-files.md) requires.
+- **Page and data:** two projects on Cloudflare Pages' free plan, with no payment card attached ([ADR 0011](adr/0011-host-the-page-on-cloudflare-pages.md)). They are apart from the server, as [ADR 0004](adr/0004-publish-the-greeting-as-static-files.md) requires, and from each other ([ADR 0013](adr/0013-deploy-the-page-apart-from-the-server.md)).
 
 DigitalOcean's spend alerts do not cap spending, and we found no account-wide limit. These limits do the work instead:
 
@@ -136,7 +147,7 @@ DigitalOcean's spend alerts do not cap spending, and we found no account-wide li
 There is no automatic kill switch, because it would need that API key. The Owner has a manual one:
 
 1. Power off the Droplet from DigitalOcean's website. This stops its traffic and all the code on it. Billing continues and the data is kept.
-2. If the AI key or the Cloudflare token might be stolen, disable the key in the Claude Console and revoke the token in Cloudflare.
+2. If an AI key or the Cloudflare token might be stolen, disable that key in the Claude Console and revoke the token in Cloudflare. The server holds only the production key.
 3. Destroy the Droplet only to end its charges or because it can no longer be trusted. This deletes the database, including every Order and Letter, unless there is a copy elsewhere.
 
 The Published Greeting stays up throughout, but a thief with the Cloudflare token can change it until the token is revoked.
@@ -144,8 +155,8 @@ The Published Greeting stays up throughout, but a thief with the Cloudflare toke
 ## How we prove it works
 
 1. **Contract tests** every Supplier must pass before filling a Port.
-2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand when a prompt or model changes, because they cost money.
-3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Published Greeting must survive each one. When the budget returns, only Orders less than a day old may continue.
+2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand on the laptop, with the development key, when a prompt or model changes, because they cost money.
+3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust production's share of the AI Budget. The Published Greeting must survive each one. When the calls resume, only Orders less than a day old may continue.
 4. **Goodbye World:** a second Greeting that reuses e, l, o, W, r and d and adds only G, b and y as Stand-ins. Success means no changes to the Publisher's code.
 
 ## Six-week plan
@@ -155,15 +166,15 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 | Week | Build | Done when |
 |---|---|---|
 | **1** | **First, scaffolding:** prepare the repo for development. **Then:** Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins, a plain page with Provenance Records | The repo is ready to develop in, and "Hello World" ships on your laptop with no AI |
-| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Published Greeting is public and updates daily, the server's speed limit is shown to work, and everything restarts after the Droplet is powered off |
-| **3** | AI Gateway with spending cap; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the cap is shown to work |
+| **2** | Server, deployment pipeline, daily schedule, Replacement Orders over SSH | The Published Greeting is public and updates daily, the server's speed limit is shown to work, and everything restarts after the Droplet is powered off |
+| **3** | AI Gateway with spending limits; separate AI limits for production and development; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the limits are shown to work |
 | **4** | Sandbox runner; **H** and **e** | AI-written code runs, and escape attempts fail |
 | **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
 | **6** | Sabotage drills, Goodbye World, README and demo video; **r**, then one GPU effect on the page, if time allows | The project is ready to show to other people |
 
 **If time runs short,** cut in this order: the GPU effect, then **r**, then **e**, then **o**. Ports without a real Supplier keep Stand-ins. Do not cut the sandbox, the judge tests or **d**, because they are the heart of the project.
 
-Weeks 1, 2 and 5 are the tightest. If scaffolding runs long, finish the Provenance Records in week 2. If week 2 slips, move the Replacement Order button to week 3.
+Weeks 1, 2 and 5 are the tightest. If scaffolding runs long, finish the Provenance Records in week 2.
 
 ### Week 1 scaffolding
 
@@ -181,9 +192,13 @@ publisher/            the LangGraph Publisher
 qa/                   checks on each Letter
 suppliers/stand-in/   one codebase, run seven times
 page/                 the React page
+publisher/wrangler/   the version of Cloudflare's upload tool
+scripts/deploy        puts merged code and the secrets on the server
+scripts/deploy-page   builds the merged page and uploads it to Cloudflare
 scripts/git-hooks/    the push checks, and guards that keep agents off main
 ports.toml            which Supplier fills each Port
 compose.yaml          runs everything locally
+compose.production.yaml  what production changes
 Dockerfile            builds one image for each Python package
 page/Dockerfile       builds the page and serves it as static files
 harness.py            runs QA and the Suppliers without Docker, for the tests
@@ -206,9 +221,10 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 
 **Secrets**
 
+- In production they come from the Owner's Keychain and stay in a private folder on the server ([ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md)). The rest of this list is about running locally.
 - Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Week 1 has just the database password, which only Postgres and the Publisher receive.
 - `mise run setup` and `mise run up` create a random password if there is none, and never replace one. Postgres stores it when the database is first created, so a lost password means starting again with `docker compose down --volumes`, which deletes every Order and Letter.
-- From week 3, only the AI Gateway receives the AI key.
+- From week 3, the development AI key is kept in `secrets/` too, and only the laptop's AI Gateway receives it.
 - Gitleaks scans each commit, and GitHub's push protection is turned on.
 
 **Checks**
@@ -236,8 +252,7 @@ Kubernetes, AI-written jokes, live updates, Orders from Visitors and a staging e
 ## To settle during the build
 
 - **Repo layout (week 3):** the folder layout agreed for week 1 is provisional. Revisit it when the first real Suppliers are added.
-- **GitHub Actions (week 2):** decide whether deployment, or running the checks on Linux, justifies it.
-- **Secrets on the server (week 2):** choose how they are stored on the Droplet.
+- **GitHub Actions:** not used for deployment ([ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md)). Decide later whether running the checks on Linux justifies it.
 - **Test coverage (week 3):** decide whether to set a target once there is real code to judge.
 - **Tracing tool (week 3):** the database supplies the Provenance Records either way.
 - **Haiku 5.5's eyesight (week 3):** confirm it judges drawings well enough. If not, upgrade QA alone.

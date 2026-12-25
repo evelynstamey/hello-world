@@ -1,0 +1,18 @@
+# Shared by scripts/deploy and scripts/deploy-page, which read it with `.`.
+
+refuse() {
+  echo "Deployment refused: $1" >&2
+  exit 1
+}
+
+require_merged_code() {
+  [ -z "$(git status --porcelain)" ] || refuse "there are uncommitted files."
+  git fetch --quiet origin main
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] ||
+    refuse "only merged code is deployed. Check out origin/main first."
+}
+
+read_secret() {
+  security find-generic-password -s hello-world -a "$1" -w 2>/dev/null ||
+    refuse "the Keychain has no $1. See docs/production.md."
+}

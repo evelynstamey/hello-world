@@ -1,11 +1,13 @@
 """Real processes, real Postgres, real HTTP, real browser."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 import threading
 import tomllib
+from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler
 from http.server import ThreadingHTTPServer
@@ -40,19 +42,47 @@ def site(config, database_url):
     return config.parent / "site"
 
 
-@pytest.fixture(scope="module")
-def page_url(site, tmp_path_factory):
-    """The built page, served as static files with the published Greeting."""
-    built = tmp_path_factory.mktemp("page")
-    page = harness.ROOT / "page"
-    vite = [page / "node_modules/.bin/vite", "build", page, "--outDir", built]
-    subprocess.run([*vite, "--emptyOutDir", "--logLevel", "warn"], check=True)
-    shutil.copytree(site, built / "data")
-    handler = partial(SimpleHTTPRequestHandler, directory=built)
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+class OpenToOtherSites(SimpleHTTPRequestHandler):
+    """Like Cloudflare with the `_headers` that the Publisher uploads."""
+
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        super().end_headers()
+
+
+@contextmanager
+def static_site(directory, handler=SimpleHTTPRequestHandler):
+    serve = partial(handler, directory=directory)
+    with ThreadingHTTPServer(("127.0.0.1", 0), serve) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         yield f"http://127.0.0.1:{server.server_port}"
         server.shutdown()
+
+
+def build_page(directory, **env):
+    page = harness.ROOT / "page"
+    vite = [page / "node_modules/.bin/vite", "build", page, "--outDir", directory]
+    subprocess.run(
+        [*vite, "--emptyOutDir", "--logLevel", "warn"],
+        check=True,
+        env={**os.environ, **env},
+    )
+
+
+@pytest.fixture(scope="module", params=["production", "local"])
+def page_url(request, site, tmp_path_factory):
+    """The built page. In production the data is another site. Locally it is beside the page."""
+    built = tmp_path_factory.mktemp("page")
+    if request.param == "production":
+        with static_site(site, OpenToOtherSites) as data_url:
+            build_page(built, VITE_DATA_URL=data_url)
+            with static_site(built) as url:
+                yield url
+    else:
+        build_page(built)
+        shutil.copytree(site, built / "data")
+        with static_site(built) as url:
+            yield url
 
 
 def test_hello_world_ships(site):
