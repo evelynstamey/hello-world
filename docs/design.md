@@ -40,7 +40,7 @@ flowchart LR
 | **Publisher** | Gets one Letter for each Order, sends it to QA and handles failures. When a Current Letter changes, publishes the Greeting as data for the page to display. Built with LangGraph. |
 | **Suppliers** | One service per Character, in plain Python, all meeting the same Contract. |
 | **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then checks that it is readable (from week 3). |
-| **AI Gateway** | The only part holding the AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. |
+| **AI Gateway** | The only part holding an AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. The server and the laptop each run one, with different keys ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)). |
 | **Sandbox runner** | The only part allowed to start containers. It runs AI-written code and returns the output. |
 | **Page** | A static React site. Displays the Current Letters and their Provenance Records. It is deployed apart from everything else ([ADR 0013](adr/0013-deploy-the-page-apart-from-the-server.md)). |
 | **Database** | Postgres. Holds Orders, Order Attempts, QA verdicts, costs, Approved Letters, and which one is the Current Letter in each Position. Provenance Records are built from it. |
@@ -118,16 +118,18 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 ### Security
 
 - Each Supplier has its own container, identity and spending limit, and cannot reach other Suppliers.
-- Suppliers never hold the AI key and cannot start containers.
+- Suppliers never hold an AI key and cannot start containers.
 - Sandboxed code gets no internet, no credentials, a read-only filesystem, and limits on time, memory and processes. Its container is destroyed afterward.
 - QA checks each drawing and rejects an unsafe one, but never changes it. Drawings are displayed only as images or image textures, so they cannot run scripts on the page. The check must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
 - The server accepts connections from the internet only over SSH, and only with the Owner's key. This is what stops anyone else from submitting an Order.
 
 ### Budget: $50 a month
 
-- **AI: capped at $30.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers development, evals and any Supplier that needs a stronger model.
+- **AI: capped at $30.** Two workspaces in the Claude Console divide it, each with its own key and a monthly limit that Anthropic enforces ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)):
+  - **Production: $10.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers any Supplier that needs a stronger model.
+  - **Development: $20.** This includes evals.
 - **Hosting: $20.** One DigitalOcean Droplet at $12, plus tax, and Cloudflare Pages' free plan for the page.
-- **Backstop:** buy AI credits in small amounts with automatic reload turned off.
+- **Backstop:** buy at most $30 of AI credits at a time, with automatic reload turned off. Both workspaces spend the same credits, so before running evals, check that the balance covers what both may still spend that month.
 
 ### Hosting
 
@@ -145,7 +147,7 @@ DigitalOcean's spend alerts do not cap spending, and we found no account-wide li
 There is no automatic kill switch, because it would need that API key. The Owner has a manual one:
 
 1. Power off the Droplet from DigitalOcean's website. This stops its traffic and all the code on it. Billing continues and the data is kept.
-2. If the AI key or the Cloudflare token might be stolen, disable the key in the Claude Console and revoke the token in Cloudflare.
+2. If an AI key or the Cloudflare token might be stolen, disable that key in the Claude Console and revoke the token in Cloudflare. The server holds only the production key.
 3. Destroy the Droplet only to end its charges or because it can no longer be trusted. This deletes the database, including every Order and Letter, unless there is a copy elsewhere.
 
 The Published Greeting stays up throughout, but a thief with the Cloudflare token can change it until the token is revoked.
@@ -153,7 +155,7 @@ The Published Greeting stays up throughout, but a thief with the Cloudflare toke
 ## How we prove it works
 
 1. **Contract tests** every Supplier must pass before filling a Port.
-2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand when a prompt or model changes, because they cost money.
+2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand on the laptop, with the development key, when a prompt or model changes, because they cost money.
 3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Published Greeting must survive each one. When the budget returns, only Orders less than a day old may continue.
 4. **Goodbye World:** a second Greeting that reuses e, l, o, W, r and d and adds only G, b and y as Stand-ins. Success means no changes to the Publisher's code.
 
@@ -165,7 +167,7 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 |---|---|---|
 | **1** | **First, scaffolding:** prepare the repo for development. **Then:** Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins, a plain page with Provenance Records | The repo is ready to develop in, and "Hello World" ships on your laptop with no AI |
 | **2** | Server, deployment pipeline, daily schedule, Replacement Orders over SSH | The Published Greeting is public and updates daily, the server's speed limit is shown to work, and everything restarts after the Droplet is powered off |
-| **3** | AI Gateway with spending cap; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the cap is shown to work |
+| **3** | AI Gateway with spending limits; separate AI limits for production and development; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the limits are shown to work |
 | **4** | Sandbox runner; **H** and **e** | AI-written code runs, and escape attempts fail |
 | **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
 | **6** | Sabotage drills, Goodbye World, README and demo video; **r**, then one GPU effect on the page, if time allows | The project is ready to show to other people |
@@ -222,7 +224,7 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 - In production they come from the Owner's Keychain and stay in a private folder on the server ([ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md)). The rest of this list is about running locally.
 - Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Week 1 has just the database password, which only Postgres and the Publisher receive.
 - `mise run setup` and `mise run up` create a random password if there is none, and never replace one. Postgres stores it when the database is first created, so a lost password means starting again with `docker compose down --volumes`, which deletes every Order and Letter.
-- From week 3, only the AI Gateway receives the AI key.
+- From week 3, the development AI key is kept in `secrets/` too, and only the laptop's AI Gateway receives it.
 - Gitleaks scans each commit, and GitHub's push protection is turned on.
 
 **Checks**
