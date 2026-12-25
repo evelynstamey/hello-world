@@ -24,7 +24,8 @@ mise run deploy-page   # upload the merged page to Cloudflare; ask the Owner fir
 - Work is done when `check` and `test` both pass.
 - `check` also formats, so it fails once when it changes a file. Stage the changes and run it again. It always fails on `main`, because of the branch hook.
 - A push runs the types, import boundaries and every test. It needs a clean working tree with the pushed branch checked out.
-- A new worktree needs `mise trust`, which you must ask the Owner for, and then `mise run setup`. Until then, `mise run` uses the main checkout's config and runs there, and the hooks refuse to run.
+- A new worktree needs `mise trust`, which you must ask the Owner for, and then `mise run setup`. Until then, the hooks refuse to run.
+- In a worktree, run `scripts/git-hooks/mise-run check` and `scripts/git-hooks/mise-run test`. Plain `mise run` can check the main checkout's code instead, even after `mise trust`.
 - `up` needs Docker running. `test` uses no Docker, but needs Google Chrome, and Postgres 17's `initdb` and `postgres` on the PATH.
 - No test covers `compose.yaml`, `compose.production.yaml`, the deploy scripts or the Dockerfiles. After changing them, run `mise run up` and open the page.
 - After changing `scripts/git-hooks/`, run `mise run setup` to install the change.
