@@ -1,0 +1,16 @@
+#!/bin/sh
+# Not a git hook: the commit and push hooks use this to run a mise task, and so can you.
+# A worktree is inside the main checkout, so mise also loads the main checkout's mise.toml. It puts
+# that Python environment first, and runs that file's tasks when it does not trust the worktree's.
+# Either way the checks would read the wrong code.
+own="$(git rev-parse --show-toplevel)/mise.toml"
+main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/mise.toml"
+[ "$main" -ef "$own" ] || export MISE_IGNORED_CONFIG_PATHS="$main"
+
+used=$(mise tasks info "$1" --json | sed -n 's/^ *"source": "\(.*\)",*$/\1/p')
+if ! [ "$used" -ef "$own" ]; then
+  echo "Refused: mise cannot run \`$1\` from $own${used:+, only from $used}." >&2
+  echo "If you trust this checkout's file, run \`mise trust\` and \`mise run setup\` here." >&2
+  exit 1
+fi
+exec mise run "$@"
