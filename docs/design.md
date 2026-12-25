@@ -117,8 +117,29 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 ### Budget: $50 a month
 
 - **AI: capped at $30.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers development, evals and any Supplier that needs a stronger model.
-- **Hosting: $20.** One small server plus static hosting. The provider's price must be checked before choosing.
+- **Hosting: $20.** One DigitalOcean Droplet at $12, plus tax, and a free static host for the page.
 - **Backstop:** buy AI credits in small amounts with automatic reload turned off.
+
+### Hosting
+
+Prices and billing rules were checked in December 2026. Buy nothing until week 2 is ready to deploy.
+
+- **Server:** one Basic Droplet with a regular CPU, 2 GiB of memory and backups off. It runs everything except the page. Its price is fixed, and its charges stop adding up after 28 days' use in a month. Avoid v5 Droplets, which have no monthly cap.
+- **Page:** a free static host with no payment card attached, apart from the server ([ADR 0004](adr/0004-publish-the-greeting-as-static-files.md)). DigitalOcean Spaces is ruled out, because it charges for extra traffic and we found no way to cap that.
+
+DigitalOcean's spend alerts do not cap spending, and we found no account-wide limit. These limits do the work instead:
+
+- **Traffic:** the Droplet includes 2,000 GiB of outbound traffic a month, and more costs $0.01 per GiB. Limit the server's outbound speed to 5 Mbps before deploying any code. That is at most about 1,560 GiB a month, containers included. Someone with full control of the server could remove the limit, so it protects against bugs more than break-ins.
+- **Account access:** never put a DigitalOcean API key on the server, because a bug or a thief could use it to create more resources.
+- **Alert:** set one at $15, as a warning only.
+
+There is no automatic kill switch, because it would need that API key. The Owner has a manual one:
+
+1. Power off the Droplet from DigitalOcean's website. This stops its traffic and all the code on it. Billing continues and the data is kept.
+2. If the AI key might be stolen, disable it in the Claude Console.
+3. Destroy the Droplet only to end its charges or because it can no longer be trusted. This deletes the database, including every Order and Letter, unless there is a copy elsewhere.
+
+The Published Greeting stays up throughout.
 
 ## How we prove it works
 
@@ -134,7 +155,7 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 | Week | Build | Done when |
 |---|---|---|
 | **1** | **First, scaffolding:** prepare the repo for development. **Then:** Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins, a plain page with Provenance Records | The repo is ready to develop in, and "Hello World" ships on your laptop with no AI |
-| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Published Greeting is public and updates daily |
+| **2** | Server, deployment pipeline, daily schedule, Owner login and Replacement Order button | The Published Greeting is public and updates daily, the server's speed limit is shown to work, and everything restarts after the Droplet is powered off |
 | **3** | AI Gateway with spending cap; **l** and **W**; QA's readability check; first evals | Two real Suppliers are live and the cap is shown to work |
 | **4** | Sandbox runner; **H** and **e** | AI-written code runs, and escape attempts fail |
 | **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
@@ -216,9 +237,9 @@ Kubernetes, AI-written jokes, live updates, Orders from Visitors and a staging e
 
 - **Repo layout (week 3):** the folder layout agreed for week 1 is provisional. Revisit it when the first real Suppliers are added.
 - **GitHub Actions (week 2):** decide whether deployment, or running the checks on Linux, justifies it.
-- **Secrets on the server (week 2):** choose how they are stored, alongside the cloud provider.
+- **Secrets on the server (week 2):** choose how they are stored on the Droplet.
 - **Test coverage (week 3):** decide whether to set a target once there is real code to judge.
-- **Cloud provider (week 2):** default to the one you already know, if it fits $20 a month.
+- **Static host (week 2):** choose a free one, such as GitHub Pages or Cloudflare Pages, after checking its current terms.
 - **Tracing tool (week 3):** the database supplies the Provenance Records either way.
 - **Haiku 5.5's eyesight (week 3):** confirm it judges drawings well enough. If not, upgrade QA alone.
 - **Time limits (week 5):** choose one per Supplier. The limit for "d" must allow for a full overnight wait, and each must be shorter than the age limit of an Order.
