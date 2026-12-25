@@ -25,5 +25,5 @@ With these in place, 2 GiB is not enough if Linux still stops a process because 
 - Unless told otherwise, Docker lets a container use as much swap as its memory limit, on top of that limit. Set both.
 - The database, QA and the Suppliers restart by themselves after being stopped. The Publisher does not, so its open Orders wait until `work` next runs. The Published Greeting stays up throughout ([ADR 0004](0004-publish-the-greeting-as-static-files.md)).
 - Removing old images alone is not enough. In a test with Docker 29 it freed nothing, because the build cache still held their layers.
-- The 4 GiB Droplet does not fit the $20 hosting limit. The Owner must first raise the $50 budget or lower the $30 for AI, and raise the $15 spending alert.
+- The 4 GiB Droplet does not fit the $20 hosting limit. The Owner must first raise the $50 monthly budget or lower the $30 AI Budget, and raise the $15 spending alert.
 - Moving to 4 GiB means powering off the Droplet. Keep the disk at its present size, because a larger disk cannot be made smaller again. DigitalOcean advises taking a snapshot first, but that would copy the secrets, so revisit ADR 0012 before doing it.

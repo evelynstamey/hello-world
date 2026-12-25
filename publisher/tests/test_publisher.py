@@ -266,7 +266,7 @@ def test_an_outage_at_qa_cannot_hold_an_order_past_its_age_limit(corporation):
     before = corporation.page()
 
     def broken(*_):
-        raise ConnectionError("The budget is spent")
+        raise ConnectionError("The AI Budget is spent")
 
     corporation.qa = broken
     corporation.publisher.submit()
@@ -294,7 +294,7 @@ def test_after_an_outage_only_the_newest_order_asks_qa(corporation):
     asked = []
 
     def broken(*_):
-        raise ConnectionError("The budget is spent")
+        raise ConnectionError("The AI Budget is spent")
 
     def counted(*arguments):
         asked.append(arguments)

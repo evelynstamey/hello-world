@@ -93,7 +93,7 @@ A Bulk Order is one Order for each Position, and no Order waits for another ([AD
 2. Every Order Attempt has a time limit. Passing it counts as a failure, so a Supplier that never answers cannot hold an Order open forever.
 3. If QA cannot answer, the Order stays open and the Publisher asks again, because the Letter may be good. Every Order has an age limit of one day, counted from when it was submitted. Passing it fails the Order, so an outage cannot keep Orders open forever ([ADR 0010](adr/0010-open-orders-have-an-age-limit.md)).
 4. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
-5. If the budget is spent, all AI calls stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the budget returns.
+5. If production's share of the AI Budget is spent, all AI calls in production stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the calls resume.
 
 ### Replacement Orders
 
@@ -123,9 +123,9 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 - QA checks each drawing and rejects an unsafe one, but never changes it. Drawings are displayed only as images or image textures, so they cannot run scripts on the page. The check must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
 - The server accepts connections from the internet only over SSH, and only with the Owner's key. This is what stops anyone else from submitting an Order.
 
-### Budget: $50 a month
+### Monthly budget: $50
 
-- **AI: capped at $30.** Two workspaces in the Claude Console divide it, each with its own key and a monthly limit that Anthropic enforces ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)):
+- **AI Budget: $30.** Two workspaces in the Claude Console divide it, each with its own key and a monthly limit that Anthropic enforces ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)):
   - **Production: $10.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers any Supplier that needs a stronger model.
   - **Development: $20.** This includes evals.
 - **Hosting: $20.** One DigitalOcean Droplet at $12, plus tax, and Cloudflare Pages' free plan for the page.
@@ -156,7 +156,7 @@ The Published Greeting stays up throughout, but a thief with the Cloudflare toke
 
 1. **Contract tests** every Supplier must pass before filling a Port.
 2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand on the laptop, with the development key, when a prompt or model changes, because they cost money.
-3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust the budget. The Published Greeting must survive each one. When the budget returns, only Orders less than a day old may continue.
+3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust production's share of the AI Budget. The Published Greeting must survive each one. When the calls resume, only Orders less than a day old may continue.
 4. **Goodbye World:** a second Greeting that reuses e, l, o, W, r and d and adds only G, b and y as Stand-ins. Success means no changes to the Publisher's code.
 
 ## Six-week plan
