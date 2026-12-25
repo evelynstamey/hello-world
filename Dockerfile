@@ -1,5 +1,5 @@
 # One Python package per image, holding only what it needs: PACKAGE names its uv project.
-# In production the Publisher's image also holds the built page and the tool that uploads it.
+# In production the Publisher's image also holds the tool that uploads the Greeting.
 FROM ghcr.io/astral-sh/uv:0.8.4 AS uv
 
 FROM python:3.13-slim AS build
@@ -18,25 +18,19 @@ ENV PATH="/build/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 RUN useradd --uid 10001 app && install -d -o app /site
 USER app
 
-FROM node:25-slim AS page
+FROM node:25-slim AS wrangler
 WORKDIR /wrangler
 COPY publisher/wrangler/package.json publisher/wrangler/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts
-WORKDIR /page
-COPY page/package.json page/package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
-COPY page ./
-RUN npm run build
 
-FROM package AS publisher-with-page
+FROM package AS publisher-with-wrangler
 USER root
 # Node needs libatomic1, which the Python image lacks.
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 USER app
-COPY --from=page /usr/local/bin/node /usr/local/bin/
-COPY --from=page /wrangler /wrangler
-COPY --from=page /page/dist /page
-ENV PATH="/wrangler/node_modules/.bin:$PATH" PAGE=/page
+COPY --from=wrangler /usr/local/bin/node /usr/local/bin/
+COPY --from=wrangler /wrangler /wrangler
+ENV PATH="/wrangler/node_modules/.bin:$PATH"
 
 # The default, so it must stay last.
 FROM package

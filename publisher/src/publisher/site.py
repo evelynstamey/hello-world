@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import subprocess
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -15,6 +14,12 @@ from publisher.orders import Letter
 from publisher.orders import positions
 
 _UPLOAD_LIMIT = 300  # seconds
+
+# The page is another site (ADR 0013), so browsers let it read these files only if they say so.
+_HEADERS = """/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+"""
 
 
 class Home(Protocol):
@@ -41,22 +46,20 @@ class Folder:
 
 
 class CloudflarePages:
-    """Uploads the built page and the data files together, because a deployment is a whole site.
+    """A project that holds only the data files. The page is in another one (ADR 0013).
 
-    Deployments are limited each month, so it remembers the last one in `memory` and never
+    Uploads are limited each month, so it remembers the last one in `memory` and never
     repeats it, even in a new process.
     """
 
     def __init__(
         self,
-        page: Path,
         memory: Path,
         project: str,
         account_id: str,
         api_token: str,
         wrangler: str = "wrangler",
     ):
-        self._page = page
         self._memory = memory
         self._command = [wrangler, "pages", "deploy", "--project-name", project]
         self._command += ["--branch", "main", "--commit-dirty=true"]
@@ -68,19 +71,19 @@ class CloudflarePages:
         }
 
     def update(self, files: Mapping[str, str]) -> None:
+        files = {**files, "_headers": _HEADERS}
+        fingerprint = sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+        if self._memory.exists() and self._memory.read_text() == fingerprint:
+            return
         with TemporaryDirectory() as directory:
             site = Path(directory, "site")
-            shutil.copytree(self._page, site)
-            (site / "data").mkdir()
+            site.mkdir()
             for name, text in files.items():
-                (site / "data" / name).write_text(text)
-            fingerprint = _fingerprint(site)
-            if self._memory.exists() and self._memory.read_text() == fingerprint:
-                return
-            self._deploy(site, directory)
+                (site / name).write_text(text)
+            self._upload(site, directory)
         self._memory.write_text(fingerprint)
 
-    def _deploy(self, site: Path, home: str) -> None:
+    def _upload(self, site: Path, home: str) -> None:
         result = subprocess.run(
             [*self._command, str(site)],
             cwd=home,
@@ -93,15 +96,6 @@ class CloudflarePages:
         )
         if result.returncode != 0:
             raise RuntimeError(f"Cloudflare Pages: {result.stdout[-2000:]}")
-
-
-def _fingerprint(directory: Path) -> str:
-    files = sorted(path for path in directory.rglob("*") if path.is_file())
-    hashes = [
-        (str(path.relative_to(directory)), sha256(path.read_bytes()).hexdigest())
-        for path in files
-    ]
-    return sha256(json.dumps(hashes).encode()).hexdigest()
 
 
 class Site:

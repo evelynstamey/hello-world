@@ -53,8 +53,7 @@ def home(folder: Path) -> Home:
     api_token = secret("CLOUDFLARE_API_TOKEN")
     if not (account_id and api_token):
         raise SystemExit("CLOUDFLARE_PAGES_PROJECT is set, but a secret is missing")
-    page = Path(os.environ["PAGE"])
-    return CloudflarePages(page, folder / "deployed", project, account_id, api_token)
+    return CloudflarePages(folder / "uploaded", project, account_id, api_token)
 
 
 def build(

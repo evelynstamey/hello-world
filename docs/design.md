@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 has begun: the Publisher can upload to Cloudflare Pages, and `mise run deploy` is written to put the Corporation on a server ([production.md](production.md)). No server exists yet, and nothing else from week 2 onward is built.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 has begun: the Publisher can upload the Greeting's data to Cloudflare Pages, `mise run deploy` is written to put the Corporation on a server, and `mise run deploy-page` to upload the page ([production.md](production.md)). No server or Cloudflare project exists yet, and nothing else from week 2 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -42,7 +42,7 @@ flowchart LR
 | **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then checks that it is readable (from week 3). |
 | **AI Gateway** | The only part holding the AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. |
 | **Sandbox runner** | The only part allowed to start containers. It runs AI-written code and returns the output. |
-| **Page** | A static React site. Displays the Current Letters and their Provenance Records. |
+| **Page** | A static React site. Displays the Current Letters and their Provenance Records. It is deployed apart from everything else ([ADR 0013](adr/0013-deploy-the-page-apart-from-the-server.md)). |
 | **Database** | Postgres. Holds Orders, Order Attempts, QA verdicts, costs, Approved Letters, and which one is the Current Letter in each Position. Provenance Records are built from it. |
 
 ### The Contract
@@ -134,7 +134,7 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 Prices and billing rules were checked in December 2026. Buy nothing until week 2 is ready to deploy.
 
 - **Server:** one Basic Droplet with a regular CPU, 2 GiB of memory and backups off. It runs everything except the page. Its price is fixed, and its charges stop adding up after 28 days' use in a month. Avoid v5 Droplets, which have no monthly cap.
-- **Page:** Cloudflare Pages' free plan, with no payment card attached ([ADR 0011](adr/0011-host-the-page-on-cloudflare-pages.md)). It is apart from the server, as [ADR 0004](adr/0004-publish-the-greeting-as-static-files.md) requires.
+- **Page and data:** two projects on Cloudflare Pages' free plan, with no payment card attached ([ADR 0011](adr/0011-host-the-page-on-cloudflare-pages.md)). They are apart from the server, as [ADR 0004](adr/0004-publish-the-greeting-as-static-files.md) requires, and from each other ([ADR 0013](adr/0013-deploy-the-page-apart-from-the-server.md)).
 
 DigitalOcean's spend alerts do not cap spending, and we found no account-wide limit. These limits do the work instead:
 
@@ -192,6 +192,7 @@ suppliers/stand-in/   one codebase, run seven times
 page/                 the React page
 publisher/wrangler/   the version of Cloudflare's upload tool
 scripts/deploy        puts merged code and the secrets on the server
+scripts/deploy-page   builds the merged page and uploads it to Cloudflare
 scripts/git-hooks/    the push checks, and guards that keep agents off main
 ports.toml            which Supplier fills each Port
 compose.yaml          runs everything locally

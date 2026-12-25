@@ -3,18 +3,19 @@
 # The secrets are in a folder beside the code, because each deployment replaces the code
 # (ADR 0012). `restart: always` brings everything back after a crash or a reboot.
 services:
-  # Cloudflare hosts the page (ADR 0011), so the Publisher uploads it with the Greeting.
+  # The Publisher uploads the Greeting to Cloudflare (ADR 0011).
   publisher:
-    image: hello-world/publisher-with-page
+    image: hello-world/publisher-with-wrangler
     build:
-      target: publisher-with-page
+      target: publisher-with-wrangler
     environment:
-      CLOUDFLARE_PAGES_PROJECT: hello-world
+      CLOUDFLARE_PAGES_PROJECT: hello-world-data
       CLOUDFLARE_ACCOUNT_ID_FILE: /run/secrets/cloudflare_account_id
       CLOUDFLARE_API_TOKEN_FILE: /run/secrets/cloudflare_api_token
     secrets: [cloudflare_account_id, cloudflare_api_token]
     networks: [internet]
 
+  # Never on the server: `mise run deploy-page` uploads it from the laptop (ADR 0013).
   page:
     profiles: [local]
 

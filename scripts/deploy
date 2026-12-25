@@ -1,26 +1,18 @@
 #!/bin/sh
 # Puts the merged code and the secrets on the server, and starts the Corporation there.
 # docs/production.md says what the laptop and the server need first.
+#
+# It publishes nothing. The page has its own command, scripts/deploy-page, and open Orders wait
+# for the Publisher's next `work` (ADR 0013).
 set -eu
+. "$(dirname "$0")/deploy-checks"
 
 server=hello-world # a Host in ~/.ssh/config
 secrets=hello-world-secrets # in the account's home folder, beside the code
 
-refuse() {
-  echo "Deployment refused: $1" >&2
-  exit 1
-}
-
-[ -z "$(git status --porcelain)" ] || refuse "there are uncommitted files."
-git fetch --quiet origin main
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] ||
-  refuse "only merged code is deployed. Check out origin/main first."
+require_merged_code
 
 # Read every secret before changing anything on the server.
-read_secret() {
-  security find-generic-password -s hello-world -a "$1" -w 2>/dev/null ||
-    refuse "the Keychain has no $1. See docs/production.md."
-}
 database_password=$(read_secret database_password)
 cloudflare_account_id=$(read_secret cloudflare_account_id)
 cloudflare_api_token=$(read_secret cloudflare_api_token)
@@ -51,5 +43,5 @@ git archive HEAD | ssh "$server" \
 echo "Building and starting"
 compose="docker compose -f compose.yaml -f compose.production.yaml"
 ssh "$server" "cd hello-world && $compose --profile publisher build --quiet &&
-  $compose up --detach --wait --remove-orphans && $compose run --rm publisher work"
+  $compose up --detach --wait --remove-orphans"
 echo "Deployed $(git rev-parse --short HEAD)"

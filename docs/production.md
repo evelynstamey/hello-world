@@ -1,6 +1,16 @@
 # Running in production
 
-`mise run deploy` puts the merged code and the secrets on the server and starts the Corporation. Run it after a merge. [ADR 0011](adr/0011-host-the-page-on-cloudflare-pages.md) says where the page is hosted and [ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md) says how secrets are kept. The limits on spending are in [design.md](design.md#hosting).
+Three things reach production, each in its own way ([ADR 0013](adr/0013-deploy-the-page-apart-from-the-server.md)):
+
+| What | How | When |
+| --- | --- | --- |
+| The server's code: the Publisher, QA, the Suppliers and `ports.toml` | `mise run deploy` | After merging a change to any of them |
+| The page | `mise run deploy-page` | After merging a change in `page/` |
+| The Greeting's data | The Publisher uploads it while it runs `work` | When a Current Letter changes |
+
+The first two are deployments: they replace code, and make no Letters. Both run on the laptop and accept only merged code. The third needs no deployment.
+
+[ADR 0011](adr/0011-host-the-page-on-cloudflare-pages.md) says where the page and the data are hosted and [ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md) says how secrets are kept. The limits on spending are in [design.md](design.md#hosting).
 
 ## The server needs
 
@@ -46,12 +56,27 @@
 ## Cloudflare needs
 
 - An account that holds nothing beyond this project, with no payment card attached.
-- A Pages project named `hello-world` that uses Direct Upload, with `main` as its production branch. Its `pages.dev` address can differ from its name.
+- Two Pages projects that use Direct Upload, with `main` as their production branch: `hello-world` for the page and `hello-world-data` for the Greeting's data. A project's `pages.dev` address can differ from its name.
 - An API token whose only permission is to edit Pages.
 
-## After a reboot
+## The first time
 
-The database, QA and the Suppliers start by themselves. The Publisher is a command, so Orders that were open wait until the next time it runs.
+The page cannot be deployed until there is a Greeting for it to show.
+
+1. Copy the address of `hello-world-data` from Cloudflare into `data_url` in `scripts/deploy-page`, and merge that. The address is public, so it is not a secret.
+2. Run `mise run deploy`.
+3. On the server, from the `hello-world` folder, submit a Bulk Order and fulfil it:
+
+   ```sh
+   docker compose -f compose.yaml -f compose.production.yaml run --rm publisher order
+   docker compose -f compose.yaml -f compose.production.yaml run --rm publisher work
+   ```
+
+4. Run `mise run deploy-page`.
+
+## After a reboot or a deployment
+
+The database, QA and the Suppliers start by themselves. The Publisher is a command, so Orders that were open wait until the next time `work` runs. A change to what the Publisher uploads waits for that too.
 
 ## Changing the database password
 
@@ -76,5 +101,5 @@ If only the Keychain was changed, the Publisher is locked out but nothing is los
 
 ## Not built yet
 
-- The daily schedule. Until then, only an `order` command and then a `work` command run on the server produce new Letters.
-- The check of the live site after each deployment. It needs the `pages.dev` address.
+- The daily schedule, and a timer that runs `work`. Until then, only an `order` command and then a `work` command run on the server produce new Letters.
+- The check of the live site after each deployment. It needs the `pages.dev` addresses.
