@@ -1,0 +1,12 @@
+#!/bin/sh
+# Not a git hook: the commit and push hooks use this to run a mise task.
+# When mise does not trust a checkout's mise.toml, it uses one from a folder above. A worktree is
+# inside the main checkout, so the task would run there and check the wrong code.
+own="$(git rev-parse --show-toplevel)/mise.toml"
+used=$(mise tasks info "$1" --json | sed -n 's/^ *"source": "\(.*\)",*$/\1/p')
+if ! [ "$used" -ef "$own" ]; then
+  echo "Refused: \`mise run $1\` would use ${used:-no config}, not $own." >&2
+  echo "If you trust that file, run \`mise trust\` and \`mise run setup\` in this checkout." >&2
+  exit 1
+fi
+exec mise run "$@"

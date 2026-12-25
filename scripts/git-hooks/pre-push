@@ -26,4 +26,4 @@ done
 [ -z "$(git status --porcelain)" ] ||
   refuse "there are uncommitted files. Commit or stash them first."
 
-exec mise run push-check </dev/null
+exec "$(dirname "$0")/mise-run" push-check </dev/null
