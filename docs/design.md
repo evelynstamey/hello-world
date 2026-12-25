@@ -117,7 +117,7 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 ### Budget: $50 a month
 
 - **AI: capped at $30.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers development, evals and any Supplier that needs a stronger model.
-- **Hosting: $20.** One DigitalOcean Droplet at $12, plus tax, and a free static host for the page.
+- **Hosting: $20.** One DigitalOcean Droplet at $12, plus tax, and Cloudflare Pages' free plan for the page.
 - **Backstop:** buy AI credits in small amounts with automatic reload turned off.
 
 ### Hosting
@@ -125,7 +125,7 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 Prices and billing rules were checked in December 2026. Buy nothing until week 2 is ready to deploy.
 
 - **Server:** one Basic Droplet with a regular CPU, 2 GiB of memory and backups off. It runs everything except the page. Its price is fixed, and its charges stop adding up after 28 days' use in a month. Avoid v5 Droplets, which have no monthly cap.
-- **Page:** a free static host with no payment card attached, apart from the server ([ADR 0004](adr/0004-publish-the-greeting-as-static-files.md)). DigitalOcean Spaces is ruled out, because it charges for extra traffic and we found no way to cap that.
+- **Page:** Cloudflare Pages' free plan, with no payment card attached ([ADR 0011](adr/0011-host-the-page-on-cloudflare-pages.md)). It is apart from the server, as [ADR 0004](adr/0004-publish-the-greeting-as-static-files.md) requires.
 
 DigitalOcean's spend alerts do not cap spending, and we found no account-wide limit. These limits do the work instead:
 
@@ -136,10 +136,10 @@ DigitalOcean's spend alerts do not cap spending, and we found no account-wide li
 There is no automatic kill switch, because it would need that API key. The Owner has a manual one:
 
 1. Power off the Droplet from DigitalOcean's website. This stops its traffic and all the code on it. Billing continues and the data is kept.
-2. If the AI key might be stolen, disable it in the Claude Console.
+2. If the AI key or the Cloudflare token might be stolen, disable the key in the Claude Console and revoke the token in Cloudflare.
 3. Destroy the Droplet only to end its charges or because it can no longer be trusted. This deletes the database, including every Order and Letter, unless there is a copy elsewhere.
 
-The Published Greeting stays up throughout.
+The Published Greeting stays up throughout, but a thief with the Cloudflare token can change it until the token is revoked.
 
 ## How we prove it works
 
@@ -239,7 +239,6 @@ Kubernetes, AI-written jokes, live updates, Orders from Visitors and a staging e
 - **GitHub Actions (week 2):** decide whether deployment, or running the checks on Linux, justifies it.
 - **Secrets on the server (week 2):** choose how they are stored on the Droplet.
 - **Test coverage (week 3):** decide whether to set a target once there is real code to judge.
-- **Static host (week 2):** choose a free one, such as GitHub Pages or Cloudflare Pages, after checking its current terms.
 - **Tracing tool (week 3):** the database supplies the Provenance Records either way.
 - **Haiku 5.5's eyesight (week 3):** confirm it judges drawings well enough. If not, upgrade QA alone.
 - **Time limits (week 5):** choose one per Supplier. The limit for "d" must allow for a full overnight wait, and each must be shorter than the age limit of an Order.
