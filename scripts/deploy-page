@@ -14,7 +14,10 @@ cloudflare_account_id=$(read_secret cloudflare_account_id)
 cloudflare_api_token=$(read_secret cloudflare_api_token)
 
 # Without this, a wrong address or an empty project would replace a working page with a blank one.
-curl --fail --silent --show-error --output /dev/null "$data_url/greeting.json" ||
+# The reply is read, because Pages can answer a missing file with another page and report success.
+curl --fail --silent --show-error "$data_url/greeting.json" |
+  node -e 'const { letters } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    process.exit(Array.isArray(letters) && letters.length ? 0 : 1);' 2>/dev/null ||
   refuse "no Greeting is published at $data_url."
 
 echo "Building"
