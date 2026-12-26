@@ -14,47 +14,144 @@ The first two are deployments: they replace code, and make no Letters. Both run 
 
 ## The server needs
 
-- The outbound speed limit, before any code. Put this in `/etc/systemd/system/speed-limit.service`, then run `systemctl enable --now speed-limit`:
+Set up the server once, in this order. Put no DigitalOcean API key on it. Replace `<droplet-ip>` with the Droplet's address, and keep that address out of this repo.
 
-  ```ini
-  [Unit]
-  Description=Limit outbound traffic to 5 Mbps
-  Wants=network-online.target
-  After=network-online.target
-  Before=docker.service
+### 1. Make an SSH key
 
-  [Service]
-  Type=oneshot
-  RemainAfterExit=yes
-  ExecStart=/bin/sh -c 'tc qdisc replace dev "$(ip route show default | cut -d " " -f 5)" root tbf rate 5mbit burst 32kbit latency 400ms'
+On the laptop:
 
-  [Install]
-  WantedBy=multi-user.target
-  RequiredBy=docker.service
-  ```
+```sh
+ssh-keygen -t ed25519 -f ~/.ssh/hello-world
+```
 
-  A deployment is refused if the limit is off. Docker does not start without it.
+### 2. Create the Droplet
 
-- 2 GiB of swap, before the first deployment ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)). Run this once, as root:
+On DigitalOcean's create Droplet page, choose:
 
-  ```sh
-  fallocate -l 2G /swapfile
-  chmod 600 /swapfile
-  mkswap /swapfile
-  swapon /swapfile
-  echo '/swapfile none swap sw 0 0' >>/etc/fstab
-  ```
+| Setting | Choose |
+| --- | --- |
+| Region | The one closest to you |
+| Image | **OS** tab, **Ubuntu 24.04 LTS**, not the Docker image under **Solutions** |
+| Configuration type | **Bundled**, not v5, which has no monthly cap |
+| Plan | **Shared CPU**, **Basic** |
+| CPU option | **Regular** |
+| Size | $12 a month: 2 GiB of memory, 1 vCPU, 50 GiB SSD, 2,000 GiB of transfer (`s-1vcpu-2gb`) |
+| Backups | Off |
+| Authentication | **SSH key**: paste the contents of `~/.ssh/hello-world.pub` |
+| Hostname, under **Finalize Details** | `hello-world` |
 
-  The last line turns it on again after a reboot. `swapon --show` lists it when it is on.
+### 3. Add the firewall and the spending alert
 
-- Docker with Compose, started at boot, and an account that can use Docker and that you reach by SSH key. An account that can use Docker has full control of the server.
-- Security updates installed automatically.
-- No SSH password login, and a firewall that allows only SSH in.
-- No DigitalOcean API key.
+- Under **Networking**, then **Firewalls**, create a firewall that allows only SSH (TCP 22) in. Leave the outbound rules as they are, and apply it to the Droplet.
+- Under **Billing**, then **Spend alerts**, create an alert at $15 a month. It only sends email and does not cap spending.
+
+### 4. Connect as root
+
+```sh
+ssh -i ~/.ssh/hello-world root@<droplet-ip>
+```
+
+Run the commands in steps 5 to 9 in this session. If it says `Permission denied (publickey)`, add the contents of `~/.ssh/hello-world.pub` to `/root/.ssh/authorized_keys` from the Droplet's **Console** on DigitalOcean's website.
+
+### 5. Limit the outbound speed
+
+Do this before putting any code on the server. A deployment is refused if the limit is off, and Docker does not start without it.
+
+```sh
+cat >/etc/systemd/system/speed-limit.service <<'EOF'
+[Unit]
+Description=Limit outbound traffic to 5 Mbps
+Wants=network-online.target
+After=network-online.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'tc qdisc replace dev "$(ip route show default | cut -d " " -f 5)" root tbf rate 5mbit burst 32kbit latency 400ms'
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=docker.service
+EOF
+systemctl daemon-reload
+systemctl enable --now speed-limit
+```
+
+A message that the unit is "added as a dependency to a non-existent unit docker.service" is expected, because Docker is not installed yet.
+
+### 6. Add swap
+
+Add 2 GiB of swap before the first deployment ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)). Run this once:
+
+```sh
+fallocate -l 2G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >>/etc/fstab
+```
+
+The last line turns it on again after a reboot.
+
+### 7. Install Docker
+
+Install Docker with Compose from Docker's own repository. No Docker account is needed.
+
+```sh
+apt-get update && apt-get install -y ca-certificates curl
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" >/etc/apt/sources.list.d/docker.list
+apt-get update && apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+`systemctl show docker -p Requires` now lists `speed-limit.service`.
+
+### 8. Make the account that deploys, and turn off password login
+
+`deploy` is a Linux account on the server, which `mise run deploy` signs in to. It can use Docker, which gives it full control of the server.
+
+```sh
+adduser --disabled-password --gecos "" deploy
+usermod -aG docker deploy
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' >/etc/ssh/sshd_config.d/00-no-passwords.conf
+systemctl restart ssh
+```
+
+### 9. Check the results
+
+```sh
+tc qdisc show
+swapon --show
+sshd -T | grep -i passwordauth
+apt-config dump APT::Periodic::Unattended-Upgrade
+```
+
+Expect:
+
+- A `tbf` line for `eth0` with `rate 5Mbit`. The lines for `lo`, `eth1` and `docker0` need no limit.
+- `/swapfile`, with a size of 2G.
+- `passwordauthentication no`.
+- `APT::Periodic::Unattended-Upgrade "1";`, which means security updates are installed automatically.
 
 ## The laptop needs
 
-- A `Host hello-world` entry in `~/.ssh/config`, so the server's address stays out of this repo.
+- A `Host hello-world` entry in `~/.ssh/config`, so the server's address stays out of this repo:
+
+  ```
+  Host hello-world
+    HostName <droplet-ip>
+    User deploy
+    IdentityFile ~/.ssh/hello-world
+    AddKeysToAgent yes
+    UseKeychain yes
+  ```
+
+  `ssh hello-world docker ps` then prints a row of column headings, starting with `CONTAINER ID`.
+
 - Three Keychain entries. Each command asks for the value, so it stays out of the shell's history:
 
   ```sh
