@@ -122,7 +122,16 @@ systemctl restart ssh
 loginctl enable-linger deploy
 ```
 
-The last line lets the timers of [the daily schedule](#the-daily-schedule) run while nobody is signed in as `deploy`. A deployment is refused if it is off. On a server that was set up without it, run that line alone as root.
+The last line lets the timers of [the daily schedule](#the-daily-schedule) run while nobody is signed in as `deploy`. A deployment is refused if it is off.
+
+On a server that was set up without it, turn it on from the laptop, then check it. These commands need the `Host hello-world` entry in [The laptop needs](#the-laptop-needs), and `root@` signs in as root instead of `deploy`:
+
+```sh
+ssh root@hello-world loginctl enable-linger deploy
+ssh root@hello-world loginctl show-user deploy --property=Linger
+```
+
+The second command prints `Linger=yes`.
 
 ### 9. Check the results
 
