@@ -27,3 +27,19 @@ With these in place, 2 GiB is not enough if Linux still stops a process because 
 - Removing old images alone is not enough. In a test with Docker 29 it freed nothing, because the build cache still held their layers.
 - The 4 GiB Droplet does not fit the $20 hosting limit. The Owner must first raise the $50 monthly budget or lower the $30 AI Budget, and raise the $15 spending alert.
 - Moving to 4 GiB means powering off the Droplet. Keep the disk at its present size, because a larger disk cannot be made smaller again. DigitalOcean advises taking a snapshot first, but that would copy the secrets, so revisit ADR 0012 before doing it.
+
+## Measurements
+
+**26 December 2026**, with `free -h` and `docker stats --no-stream` on the server, while the Publisher was not running:
+
+| What | Memory |
+| --- | --- |
+| Each of the seven Stand-ins | 35 MiB |
+| QA | 41 MiB |
+| Database | 42 MiB |
+| All nine containers | 330 MiB |
+| The whole server: used, of 1.9 GiB | 799 MiB |
+| The whole server: available | 1.1 GiB |
+| Swap in use, of 2 GiB | 28 MiB |
+
+2 GiB is enough for what runs now, with nothing being built. This is one reading, so it does not show the peak during a build or while the Publisher works.
