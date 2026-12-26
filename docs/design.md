@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 has begun: the Publisher can upload the Greeting's data to Cloudflare Pages, `mise run deploy` is written to put the Corporation on a server, and `mise run deploy-page` to upload the page ([production.md](production.md)). The first deployment has run and the server has fulfilled its first Bulk Order, but the Greeting is not yet published. Nothing else from week 2 onward is built.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 has begun: the Publisher can upload the Greeting's data to Cloudflare Pages, `mise run deploy` is written to put the Corporation on a server, and `mise run deploy-page` to upload the page, and each ends with a check of the live site ([production.md](production.md)). The first deployment has run and the server has fulfilled its first Bulk Order, but the Greeting is not yet published. Nothing else from week 2 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 

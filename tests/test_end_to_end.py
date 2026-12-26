@@ -111,6 +111,79 @@ def test_a_visitor_opens_a_provenance_record(page_url):
         browser.close()
 
 
+@pytest.fixture(scope="module")
+def built_for_production(tmp_path_factory, site):
+    """The page as deploy-page builds it, and the data it reads, each at its own address."""
+    data = tmp_path_factory.mktemp("data")
+    shutil.copytree(site, data, dirs_exist_ok=True)
+    built = tmp_path_factory.mktemp("built")
+    with static_site(data, OpenToOtherSites) as data_url:
+        build_page(built, VITE_DATA_URL=data_url)
+        yield built, data
+
+
+def check_live_site(url, *options):
+    script = harness.ROOT / "scripts/check_live_site.py"
+    return subprocess.run(
+        [sys.executable, script, "--page", url, "--wait", "0", *options],
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_the_live_site_check_passes_a_working_site(built_for_production):
+    built, _ = built_for_production
+    with static_site(built) as url:
+        result = check_live_site(url, "--build", built)
+    assert result.returncode == 0, result.stderr
+    assert "shows Hello World" in result.stdout
+
+
+@pytest.mark.parametrize("missing", ["*.svg", "greeting.json"])
+def test_the_live_site_check_fails_without_its_data(built_for_production, missing):
+    built, data = built_for_production
+    hidden = {path: path.read_bytes() for path in data.glob(missing)}
+    for path in hidden:
+        path.unlink()
+    try:
+        with static_site(built) as url:
+            result = check_live_site(url, "--page-may-be-missing")
+    finally:
+        for path, content in hidden.items():
+            path.write_bytes(content)
+    assert result.returncode == 1
+    assert "Live site check failed" in result.stderr
+
+
+# What a new Cloudflare Pages project answered with before anything was uploaded to it.
+PLACEHOLDER = "<!DOCTYPE html><title>Hello World</title><body><p>Hello World</p></body>"
+
+
+@pytest.mark.parametrize("placeholder", [PLACEHOLDER, None], ids=["placeholder", "404"])
+def test_a_page_not_deployed_yet_passes_only_if_allowed(tmp_path, placeholder):
+    if placeholder:
+        (tmp_path / "index.html").write_text(placeholder)
+    with static_site(tmp_path) as url:
+        page = url if placeholder else f"{url}/nowhere"
+        strict = check_live_site(page)
+        allowed = check_live_site(page, "--page-may-be-missing")
+    assert strict.returncode == 1
+    assert "no page" in strict.stderr
+    assert allowed.returncode == 0, allowed.stderr
+    assert "not deployed yet" in allowed.stdout
+
+
+def test_the_live_site_check_fails_on_an_older_page(built_for_production, tmp_path):
+    built, _ = built_for_production
+    (tmp_path / "index.html").write_text(
+        '<script type="module" src="/assets/index-newer.js"></script>'
+    )
+    with static_site(built) as url:
+        result = check_live_site(url, "--build", tmp_path)
+    assert result.returncode == 1
+    assert "not the build that was uploaded" in result.stderr
+
+
 def test_suppliers_honor_the_contract(config):
     runs = {
         character: subprocess.Popen(

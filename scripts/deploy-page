@@ -32,3 +32,5 @@ CLOUDFLARE_ACCOUNT_ID=$cloudflare_account_id CLOUDFLARE_API_TOKEN=$cloudflare_ap
   publisher/wrangler/node_modules/.bin/wrangler pages deploy page/dist \
   --project-name helloworldcorp --branch main
 echo "Deployed the page from $(git rev-parse --short HEAD)"
+
+uv run python scripts/check_live_site.py --build page/dist
