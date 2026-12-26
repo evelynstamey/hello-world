@@ -80,6 +80,14 @@ systemctl enable --now speed-limit
 
 A message that the unit is "added as a dependency to a non-existent unit docker.service" is expected, because Docker is not installed yet.
 
+To measure the limit, run this on the laptop, once [the laptop is set up](#the-laptop-needs). It downloads 20 MB from the server:
+
+```sh
+time ssh hello-world 'head -c 20000000 /dev/zero' >/dev/null
+```
+
+At 5 Mbps this takes at least 32 seconds, plus the time to connect. On 26 December 2026 it took 34.6 seconds, an average of 4.6 Mbps including the connection, so the limit works.
+
 ### 6. Add swap
 
 Add 2 GiB of swap before the first deployment ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)). Run this once:
