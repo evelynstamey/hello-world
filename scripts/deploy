@@ -52,3 +52,6 @@ echo "Removing old builds"
 ssh "$server" "docker image prune --force &&
   docker builder prune --force --max-used-space 10GB" >/dev/null
 echo "Deployed $(git rev-parse --short HEAD)"
+
+# This changes nothing that Visitors see, and before the first deploy-page there is no page.
+uv run python scripts/check_live_site.py --page-may-be-missing

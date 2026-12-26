@@ -183,6 +183,18 @@ The page cannot be deployed until there is a Greeting for it to show.
 
 4. Run `mise run deploy-page`.
 
+## The check of the live site
+
+There is no staging environment, so `deploy` and `deploy-page` each end by opening `https://helloworldcorp.pages.dev` in Chrome on the laptop. The check passes when every drawing of the Published Greeting loads and a Letter opens its Provenance Record. After `deploy-page`, the page must also be the build that was just uploaded.
+
+Until the first `deploy-page` there is no page, so `deploy` says that there is nothing to check.
+
+A failed check does not undo the deployment. To run it again without deploying:
+
+```sh
+uv run python scripts/check_live_site.py
+```
+
 ## After a reboot or a deployment
 
 The database, QA and the Suppliers start by themselves. The Publisher is a command, so Orders that were open wait until the next time `work` runs. A change to what the Publisher uploads waits for that too.
@@ -212,4 +224,3 @@ If only the Keychain was changed, the Publisher is locked out but nothing is los
 
 - The daily schedule, and a timer that runs `work`. Until then, only an `order` command and then a `work` command run on the server produce new Letters.
 - The memory limit for each container. The memory measured during the first deployment decides the limits ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)).
-- The check of the live site after each deployment. It can use the two `pages.dev` addresses in "Cloudflare needs".
