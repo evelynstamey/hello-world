@@ -152,15 +152,13 @@ Expect:
 
   `ssh hello-world docker ps` then prints a row of column headings, starting with `CONTAINER ID`.
 
-- Three Keychain entries. Each command asks for the value, so it stays out of the shell's history:
+- Three Keychain entries. Each command asks for the value, so it stays out of the shell's history. The database password must be generated (recommend creating with `openssl rand -hex 32`). The Cloudflare account ID can be grabbed from the `https://dash.cloudflare.com/` URL. The Cloudflare API token must be generated in the Cloudflare console.
 
   ```sh
   security add-generic-password -s hello-world -a database_password -w
   security add-generic-password -s hello-world -a cloudflare_account_id -w
   security add-generic-password -s hello-world -a cloudflare_api_token -w
   ```
-
-  Make the database password with `openssl rand -hex 32`.
 
 ## Cloudflare needs
 
