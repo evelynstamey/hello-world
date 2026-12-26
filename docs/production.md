@@ -301,6 +301,12 @@ Postgres keeps the password it was given when the database was first created, an
 
 If only the Keychain was changed, the Publisher is locked out but nothing is lost. Do steps 1 and 2 with the password that is now in the Keychain.
 
-## Not built yet
+## Memory limits
 
-- The memory limit for each container. The memory measured during the first deployment decides the limits ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)).
+`compose.yaml` limits the memory of each container, so a part that uses too much is stopped instead of taking memory from the others ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)). Each may use as much swap again. To see whether Linux has stopped a process for passing a limit, run this on the server from the `hello-world` folder. The number after `oom_kill` should be 0. It starts again from 0 when a container is recreated or the server reboots:
+
+```sh
+for c in $(docker compose -f compose.yaml -f compose.production.yaml ps -q); do docker inspect -f '{{.Name}}' $c; docker exec $c grep -w oom_kill /sys/fs/cgroup/memory.events; done
+```
+
+This does not cover the Publisher, whose container is gone when its work ends. `journalctl --user -u hello-world-work` shows its failures, and `journalctl -k | grep -i oom` on the server, run as `root`, shows what Linux stopped.
