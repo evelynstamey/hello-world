@@ -7,7 +7,7 @@ Nothing shows yet that it is. The server runs Postgres, QA and seven Suppliers, 
 Three safeguards make the smaller Droplet reasonable to try:
 
 - **Swap:** 2 GiB of disk space that Linux uses as spare memory, set up before the first deployment ([production.md](../production.md#the-server-needs)). A short peak, such as a build, then slows the server instead of stopping a process.
-- **A memory limit for each container:** a part that uses too much is stopped, instead of taking memory from the others. The measurement decides the limits, so they are not built yet.
+- **A memory limit for each container:** a part that uses too much is stopped, instead of taking memory from the others. The measurement decides the limits, which are in `compose.yaml`.
 - **Removal of old builds after each deployment:** Docker keeps the layers of old images in its build cache, and by default lets the cache grow to about three quarters of the 50 GiB disk. `mise run deploy` cuts it to about 10 GB and keeps the newest layers, because a build that starts from nothing takes much longer.
 
 With these in place, 2 GiB is not enough if Linux still stops a process because the server is out of memory, or if the server keeps using swap when nothing is being built. The next step is then the 4 GiB Droplet at $24, or about $28 a month with tax. Droplet prices were checked in December 2026.
@@ -43,3 +43,15 @@ With these in place, 2 GiB is not enough if Linux still stops a process because 
 | Swap in use, of 2 GiB | 28 MiB |
 
 2 GiB is enough for what runs now, with nothing being built. This is one reading, so it does not show the peak during a build or while the Publisher works.
+
+**The limits, set on 26 December 2026.** Each container may also use as much swap as its limit. Peaks are from one Bulk Order on the laptop.
+
+| Container | Limit | Peak |
+| --- | --- | --- |
+| Each Stand-in | 128 MiB | 51 MiB |
+| QA | 256 MiB | 51 MiB |
+| Database | 512 MiB | 76 MiB |
+| Publisher | 512 MiB | 75 MiB, without the upload to Cloudflare |
+| Page (laptop only) | 64 MiB | 16 MiB |
+
+The limits add up to more than the server has. They stop one part that runs away, and do not reserve memory.

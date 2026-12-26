@@ -3,6 +3,9 @@
 # The Publisher shares a separate network with each of the others, so they cannot reach each
 # other. The networks belong to Ports, not Suppliers: to swap a Supplier, run the new one on
 # its Port's network and change ports.toml. Nothing about the Publisher changes.
+#
+# Each container has a memory limit, so a part that uses too much is stopped instead of taking
+# memory from the others (ADR 0014). `memswap_limit` is memory and swap together.
 name: hello-world
 
 x-python-server: &python-server
@@ -18,6 +21,8 @@ x-python-server: &python-server
 x-stand-in: &stand-in
   <<: *python-server
   image: hello-world/stand-in
+  mem_limit: 128m
+  memswap_limit: 256m
   build:
     context: .
     args:
@@ -29,6 +34,8 @@ services:
   publisher:
     profiles: [publisher]
     image: hello-world/publisher
+    mem_limit: 512m
+    memswap_limit: 1g
     build:
       context: .
       args:
@@ -59,6 +66,8 @@ services:
 
   database:
     image: postgres:17
+    mem_limit: 512m
+    memswap_limit: 1g
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/database_password
     secrets: [database_password]
@@ -74,6 +83,8 @@ services:
   qa:
     <<: *python-server
     image: hello-world/qa
+    mem_limit: 256m
+    memswap_limit: 512m
     build:
       context: .
       args:
@@ -126,6 +137,8 @@ services:
   # Static files only. It shares no network with the machinery that makes them (ADR 0004).
   page:
     image: hello-world/page
+    mem_limit: 64m
+    memswap_limit: 128m
     build:
       context: .
       dockerfile: page/Dockerfile
