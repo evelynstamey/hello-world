@@ -1,0 +1,9 @@
+# Fulfils open Orders, until none is left. systemd does not start it again while it runs.
+[Unit]
+Description=Fulfil open Orders
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/hello-world
+# --no-deps: the timer never starts or replaces another part. Only a deployment does that.
+ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.production.yaml run --rm --no-deps -T publisher work

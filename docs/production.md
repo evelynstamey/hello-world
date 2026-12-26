@@ -119,7 +119,10 @@ install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' >/etc/ssh/sshd_config.d/00-no-passwords.conf
 systemctl restart ssh
+loginctl enable-linger deploy
 ```
+
+The last line lets the timers of [the daily schedule](#the-daily-schedule) run while nobody is signed in as `deploy`. A deployment is refused if it is off. On a server that was set up without it, run that line alone as root.
 
 ### 9. Check the results
 
@@ -128,6 +131,7 @@ tc qdisc show
 swapon --show
 sshd -T | grep -i passwordauth
 apt-config dump APT::Periodic::Unattended-Upgrade
+loginctl show-user deploy --property=Linger
 ```
 
 Expect:
@@ -136,6 +140,7 @@ Expect:
 - `/swapfile`, with a size of 2G.
 - `passwordauthentication no`.
 - `APT::Periodic::Unattended-Upgrade "1";`, which means security updates are installed automatically.
+- `Linger=yes`.
 
 ## The laptop needs
 
@@ -181,6 +186,8 @@ The page cannot be deployed until there is a Greeting for it to show.
    docker compose -f compose.yaml -f compose.production.yaml run --rm publisher work
    ```
 
+   If `work` says that another process is working, the timer got there first. Wait a few minutes.
+
 4. Run `mise run deploy-page`.
 
 ## The check of the live site
@@ -195,13 +202,31 @@ A failed check does not undo the deployment. To run it again without deploying:
 uv run python scripts/check_live_site.py
 ```
 
+## The daily schedule
+
+Each deployment installs two systemd timers for the `deploy` account, from [`scripts/schedule`](../scripts/schedule/):
+
+| Timer | When | What it runs |
+| --- | --- | --- |
+| `hello-world-order` | Each day at 09:00 UTC | `order`, which submits a Bulk Order |
+| `hello-world-work` | Every five minutes | `work`, which fulfils every open Order |
+
+A day that passes while the server is off gets one Bulk Order when it starts. To see when the timers run next, and what the Publisher said, connect with `ssh hello-world` and run:
+
+```sh
+systemctl --user list-timers
+journalctl --user -u hello-world-order -u hello-world-work
+```
+
+To change the time of the daily Bulk Order, change `hello-world-order.timer`, merge that and deploy.
+
 ## After a reboot or a deployment
 
-The database, QA and the Suppliers start by themselves. The Publisher is a command, so Orders that were open wait until the next time `work` runs. A change to what the Publisher uploads waits for that too.
+The database, QA and the Suppliers start by themselves. Orders that were open wait at most five minutes, until the timer runs `work`. A deployment stops a Publisher that is still working, so that the next `work` runs the new code.
 
 ## Changing the database password
 
-Postgres keeps the password it was given when the database was first created, and ignores the file after that. Change it in both places, when the Publisher is not working, because it cannot connect between steps 2 and 4.
+Postgres keeps the password it was given when the database was first created, and ignores the file after that. Change it in both places. The Publisher cannot connect between steps 2 and 4, so start when it is not working, and not near the time of the daily Bulk Order. The timer's `work` fails until step 4 and then carries on.
 
 1. On the server, open a database prompt from the `hello-world` folder. It asks for no password, because the connection comes from inside the database's own container:
 
@@ -222,5 +247,4 @@ If only the Keychain was changed, the Publisher is locked out but nothing is los
 
 ## Not built yet
 
-- The daily schedule, and a timer that runs `work`. Until then, only an `order` command and then a `work` command run on the server produce new Letters.
 - The memory limit for each container. The memory measured during the first deployment decides the limits ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)).

@@ -1,0 +1,10 @@
+[Unit]
+Description=Submit a Bulk Order each day
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 UTC
+# A day that passed while the server was off is made up for when it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
