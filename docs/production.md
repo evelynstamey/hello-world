@@ -163,7 +163,7 @@ Expect:
 ## Cloudflare needs
 
 - An account that holds nothing beyond this project, with no payment card attached.
-- Two Pages projects that use Direct Upload, with `main` as their production branch: `hello-world` for the page and `hello-world-data` for the Greeting's data. A project's `pages.dev` address can differ from its name. They are at:
+- Two Pages projects that use Direct Upload, with `main` as their production branch: `helloworldcorp` for the page and `helloworldcorp-data` for the Greeting's data. They are at:
   - the page: `https://helloworldcorp.pages.dev`
   - the data: `https://helloworldcorp-data.pages.dev`
 - An API token whose only permission is to edit Pages.
@@ -172,7 +172,7 @@ Expect:
 
 The page cannot be deployed until there is a Greeting for it to show.
 
-1. Put the address of `hello-world-data`, `https://helloworldcorp-data.pages.dev`, into `data_url` in `scripts/deploy-page`, and merge that. The address is public, so it is not a secret. Check it against Cloudflare before merging.
+1. Check that `data_url` in `scripts/deploy-page` is the address of `helloworldcorp-data` that Cloudflare shows. The address is public, so it is not a secret.
 2. Run `mise run deploy`.
 3. On the server, from the `hello-world` folder, submit a Bulk Order and fulfil it:
 

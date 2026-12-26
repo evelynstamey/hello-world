@@ -1,6 +1,6 @@
 # Deploy the page apart from the server
 
-The page and the data it displays are two Cloudflare Pages projects. `hello-world` holds the built page, which the Owner uploads from the laptop with `mise run deploy-page`. `hello-world-data` holds the drawings and Provenance Records, which the Publisher uploads from the server when a Current Letter changes. The page reads the data from the other project's address.
+The page and the data it displays are two Cloudflare Pages projects. `helloworldcorp` holds the built page, which the Owner uploads from the laptop with `mise run deploy-page`. `helloworldcorp-data` holds the drawings and Provenance Records, which the Publisher uploads from the server when a Current Letter changes. The page reads the data from the other project's address.
 
 At first one project held both. An upload replaces a whole project, so the Publisher's image contained the built page, every new Letter uploaded the page again, and a change to the page needed a deployment to the server. [ADR 0005](0005-react-page-with-drawings-as-textures.md) says that the page can change without touching the Publisher, and now it can. In the other direction, swapping a Supplier or changing QA's rules cannot touch the page's code.
 
