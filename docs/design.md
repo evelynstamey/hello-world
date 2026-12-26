@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 has begun: the Publisher can upload the Greeting's data to Cloudflare Pages, `mise run deploy` is written to put the Corporation on a server, and `mise run deploy-page` to upload the page, and each ends with a check of the live site ([production.md](production.md)). The first deployment has run and the server has fulfilled its first Bulk Order, but the Greeting is not yet published. Nothing else from week 2 onward is built.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 has begun: the Publisher can upload the Greeting's data to Cloudflare Pages, `mise run deploy` is written to put the Corporation on a server, and `mise run deploy-page` to upload the page, and each ends with a check of the live site ([production.md](production.md)). The first deployment has run and the server has fulfilled its first Bulk Order, but the Greeting is not yet published. The daily schedule and the timer that runs `work` are written, and the next deployment installs them. Nothing else from week 2 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -79,6 +79,10 @@ The hat needs 26 draws on average. With a limit of 100 it will still fail about 
 
 Each Bulk Order needs three Letters for "l" and two for "o", so one bad Supplier can affect several Positions.
 
+### The daily schedule
+
+Two systemd timers on the server run the Publisher's commands. One submits a Bulk Order each day, and the other runs `work` every five minutes. `work` picks up whatever is open, so Orders left by a reboot or a deployment need nothing else. The Publisher stays a command: it takes no memory between runs, and no container needs the power to start others. The units are in `scripts/schedule`, and [production.md](production.md#the-daily-schedule) says how to read their logs.
+
 ### Publishing
 
 A Bulk Order is one Order for each Position, and no Order waits for another ([ADR 0006](adr/0006-publish-each-letter-independently.md)).
@@ -101,6 +105,8 @@ The Owner connects to the server over SSH and runs two of the Publisher's comman
 
 1. `order 4` submits an Order for one Position. Positions count from 0 and skip the space, so 4 is the first "o". Without a number, `order` submits a Bulk Order.
 2. `work` fulfils every open Order. If the Publisher is already working, this stops at once, and the working one takes the new Order.
+
+The timer runs `work` too, so an `order` command alone is enough for someone who can wait five minutes.
 
 There is no button, because it would need a login or a private page on the server, and only the Owner would use it.
 
@@ -195,6 +201,7 @@ page/                 the React page
 publisher/wrangler/   the version of Cloudflare's upload tool
 scripts/deploy        puts merged code and the secrets on the server
 scripts/deploy-page   builds the merged page and uploads it to Cloudflare
+scripts/schedule/     the server's timers for the daily schedule and `work`
 scripts/git-hooks/    the push checks, and guards that keep agents off main
 ports.toml            which Supplier fills each Port
 compose.yaml          runs everything locally

@@ -3,7 +3,7 @@
 # docs/production.md says what the laptop and the server need first.
 #
 # It publishes nothing. The page has its own command, scripts/deploy-page, and open Orders wait
-# for the Publisher's next `work` (ADR 0013).
+# for the timer's next `work` (ADR 0013).
 set -eu
 . "$(dirname "$0")/deploy-checks"
 
@@ -21,6 +21,10 @@ cloudflare_api_token=$(read_secret cloudflare_api_token)
 ssh "$server" 'tc qdisc show dev "$(ip route show default | cut -d " " -f 5)"' |
   grep -q "^qdisc tbf .*root.* rate 5Mbit " ||
   refuse "the server's outbound speed limit is not on."
+
+# The daily schedule's timers run under this account, whether or not it is signed in.
+ssh "$server" 'loginctl show-user "$USER" --property=Linger' | grep -qx Linger=yes ||
+  refuse "the server's timers stop when nobody is signed in. See docs/production.md."
 
 # Sent as input, not as arguments, which other programs on the server could read. The files are
 # readable by all because containers run as other users. The folder is what keeps them private.
@@ -42,8 +46,18 @@ git archive HEAD | ssh "$server" \
 # Built on the server, because its processor is not the laptop's.
 echo "Building and starting"
 compose="docker compose -f compose.yaml -f compose.production.yaml"
+# A Publisher that is still working runs the old code, so it is stopped. The timer's next `work`
+# resumes its Orders.
 ssh "$server" "cd hello-world && $compose --profile publisher build --quiet &&
+  $compose --profile publisher kill publisher &&
   $compose up --detach --wait --remove-orphans"
+
+echo "Starting the daily schedule"
+ssh "$server" "mkdir -p .config/systemd/user &&
+  cp hello-world/scripts/schedule/* .config/systemd/user/ &&
+  systemctl --user daemon-reload &&
+  systemctl --user enable --quiet hello-world-order.timer hello-world-work.timer &&
+  systemctl --user restart hello-world-order.timer hello-world-work.timer"
 
 # Docker keeps the layers of old builds in its build cache, and by default lets that fill most of
 # the disk (ADR 0014). The newest are kept, so the next build stays quick. Docker's older image
