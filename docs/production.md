@@ -68,14 +68,16 @@ The first two are deployments: they replace code, and make no Letters. Both run 
 ## Cloudflare needs
 
 - An account that holds nothing beyond this project, with no payment card attached.
-- Two Pages projects that use Direct Upload, with `main` as their production branch: `hello-world` for the page and `hello-world-data` for the Greeting's data. A project's `pages.dev` address can differ from its name.
+- Two Pages projects that use Direct Upload, with `main` as their production branch: `hello-world` for the page and `hello-world-data` for the Greeting's data. A project's `pages.dev` address can differ from its name. They are at:
+  - the page: `https://helloworldcorp.pages.dev`
+  - the data: `https://helloworldcorp-data.pages.dev`
 - An API token whose only permission is to edit Pages.
 
 ## The first time
 
 The page cannot be deployed until there is a Greeting for it to show.
 
-1. Copy the address of `hello-world-data` from Cloudflare into `data_url` in `scripts/deploy-page`, and merge that. The address is public, so it is not a secret.
+1. Put the address of `hello-world-data`, `https://helloworldcorp-data.pages.dev`, into `data_url` in `scripts/deploy-page`, and merge that. The address is public, so it is not a secret. Check it against Cloudflare before merging.
 2. Run `mise run deploy`.
 3. On the server, from the `hello-world` folder, submit a Bulk Order and fulfil it:
 
@@ -115,4 +117,4 @@ If only the Keychain was changed, the Publisher is locked out but nothing is los
 
 - The daily schedule, and a timer that runs `work`. Until then, only an `order` command and then a `work` command run on the server produce new Letters.
 - The memory limit for each container. The memory measured during the first deployment decides the limits ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)).
-- The check of the live site after each deployment. It needs the `pages.dev` addresses.
+- The check of the live site after each deployment. It can use the two `pages.dev` addresses in "Cloudflare needs".
