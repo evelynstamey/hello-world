@@ -4,9 +4,9 @@
 set -eu
 . "$(dirname "$0")/deploy-checks"
 
-# The address of the hello-world-data project, such as https://example.pages.dev, with no slash at
+# The address of the helloworldcorp-data project, such as https://example.pages.dev, with no slash at
 # the end. Copy it from Cloudflare and never guess it: a guess could be a stranger's site.
-data_url=
+data_url=https://helloworldcorp-data.pages.dev
 
 [ -n "$data_url" ] || refuse "scripts/deploy-page has no address for the data. See docs/production.md."
 require_merged_code
@@ -30,5 +30,5 @@ npm ci --prefix publisher/wrangler --ignore-scripts --silent
 CLOUDFLARE_ACCOUNT_ID=$cloudflare_account_id CLOUDFLARE_API_TOKEN=$cloudflare_api_token \
   WRANGLER_SEND_METRICS=false CI=true \
   publisher/wrangler/node_modules/.bin/wrangler pages deploy page/dist \
-  --project-name hello-world --branch main
+  --project-name helloworldcorp --branch main
 echo "Deployed the page from $(git rev-parse --short HEAD)"

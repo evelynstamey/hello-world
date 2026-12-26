@@ -9,7 +9,7 @@ services:
     build:
       target: publisher-with-wrangler
     environment:
-      CLOUDFLARE_PAGES_PROJECT: hello-world-data
+      CLOUDFLARE_PAGES_PROJECT: helloworldcorp-data
       CLOUDFLARE_ACCOUNT_ID_FILE: /run/secrets/cloudflare_account_id
       CLOUDFLARE_API_TOKEN_FILE: /run/secrets/cloudflare_api_token
     secrets: [cloudflare_account_id, cloudflare_api_token]
