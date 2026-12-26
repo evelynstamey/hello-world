@@ -80,6 +80,14 @@ systemctl enable --now speed-limit
 
 A message that the unit is "added as a dependency to a non-existent unit docker.service" is expected, because Docker is not installed yet.
 
+To measure the limit, run this on the laptop, once [the laptop is set up](#the-laptop-needs). It downloads 20 MB from the server:
+
+```sh
+time ssh hello-world 'head -c 20000000 /dev/zero' >/dev/null
+```
+
+At 5 Mbps this takes at least 32 seconds, plus the time to connect. On 26 December 2026 it took 34.6 seconds, an average of 4.6 Mbps including the connection, so the limit works.
+
 ### 6. Add swap
 
 Add 2 GiB of swap before the first deployment ([ADR 0014](adr/0014-stay-on-2-gib-until-measured.md)). Run this once:
@@ -227,11 +235,50 @@ systemctl --user list-timers
 journalctl --user -u hello-world-order -u hello-world-work
 ```
 
+On 26 December 2026 the timer's Bulk Order, Orders 21 to 30, was fulfilled and published.
+
 To change the time of the daily Bulk Order, change `hello-world-order.timer`, merge that and deploy.
 
 ## After a reboot or a deployment
 
 The database, QA and the Suppliers start by themselves. Orders that were open wait at most five minutes, until the timer runs `work`. A deployment stops a Publisher that is still working, so that the next `work` runs the new code.
+
+This was checked on 26 December 2026 by shutting the server down and powering it on again. The database, QA and the Suppliers came back healthy, the speed limit and swap were on, both timers were scheduled and `work` ran by itself.
+
+### Shutting down and powering on
+
+These steps use `doctl`, DigitalOcean's command-line tool, on the laptop. Never put the token or `doctl` on the server. Replace `<droplet-id>` with the Droplet's ID, which `doctl compute droplet list` shows.
+
+1. Generate a personal access token with full access at <https://cloud.digitalocean.com/account/api/tokens>.
+2. Install `doctl`:
+
+   ```sh
+   brew install doctl
+   ```
+
+3. Give `doctl` the token:
+
+   ```sh
+   doctl auth init
+   ```
+
+4. Shut down the Droplet:
+
+   ```sh
+   doctl compute droplet-action shutdown <droplet-id>
+   ```
+
+5. Check that its status is `off`:
+
+   ```sh
+   doctl compute droplet get <droplet-id>
+   ```
+
+6. Power it on:
+
+   ```sh
+   doctl compute droplet-action power-on <droplet-id> --wait
+   ```
 
 ## Changing the database password
 
