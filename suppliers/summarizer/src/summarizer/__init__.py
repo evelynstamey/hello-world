@@ -1,12 +1,14 @@
 """The Supplier of "l". It summarizes Wikipedia's page for "L" in one letter.
 
 Anyone can edit the page, so it may try to steer the AI. It is sent as data, the answer is
-kept only if it is the one letter ordered, and the drawing is made by code from the Character
-alone. The worst that a page can do is fail an Order Attempt.
+kept only if it is the one letter ordered, and code makes the drawing, which nothing on the page
+can change. The worst that a page can do is fail an Order Attempt.
 """
 
 import os
+import random
 from html import escape
+from itertools import cycle
 from pathlib import Path
 
 import anthropic
@@ -19,6 +21,9 @@ MODEL = "claude-haiku-5-5"
 # Only the start of the page is read, which introduces the letter. It keeps each AI call
 # cheap however long the page grows.
 PAGE_CHARACTERS = 1_000
+# The colors of the encyclopedia's covers: blue, red, green, purple, brown and gray. Each Letter
+# takes the next one, so that Visitors can tell apart Letters that arrive one after another.
+COVERS = ("#1d4e89", "#a4161a", "#2d6a4f", "#6a2c91", "#7f4f24", "#343a40")
 
 _INSTRUCTIONS = (
     "You summarize a Wikipedia article in one letter. The user message is the article and "
@@ -74,11 +79,11 @@ def summarize(
     return letter
 
 
-def draw(character: str) -> str:
+def draw(character: str, cover: str) -> str:
     """The letter on the cover of an encyclopedia."""
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120">'
-        '<rect x="8" y="6" width="84" height="108" rx="6" fill="#1d4e89"/>'
+        f'<rect x="8" y="6" width="84" height="108" rx="6" fill="{cover}"/>'
         '<rect x="16" y="6" width="4" height="108" fill="#f4b41a"/>'
         '<text x="56" y="88" text-anchor="middle" font-family="serif" font-size="88" '
         f'font-weight="bold" fill="#f4b41a">{escape(character)}</text></svg>'
@@ -95,12 +100,15 @@ def create_app():
         timeout=20,
         max_retries=1,
     )
+    # A random start, so that a restart does not always begin with the same color.
+    first = random.randrange(len(COVERS))
+    covers = cycle(COVERS[first:] + COVERS[:first])
 
     def make(attempt_id: str, feedback: str | None) -> Made:
         page = read_page(wikipedia)
         letter = summarize(client, page, character, attempt_id)
         return Made(
-            draw(character),
+            draw(character, next(covers)),
             f"Read the first {len(page):,} characters of Wikipedia's page for “L” and "
             f"summarized them in one letter: {letter}.",
         )
