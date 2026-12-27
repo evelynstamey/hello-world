@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 is built: `mise run deploy` puts the Corporation on a server and `mise run deploy-page` uploads the page to Cloudflare, each ending with a check of the live site ([production.md](production.md)). The Greeting is public, the daily schedule publishes a new one, and the server's speed limit and restart have been checked. Each container has a memory limit. Week 3 has started: the AI Gateway runs beside the other parts, and the Publisher asks it what each Order Attempt cost ([gateway.md](gateway.md)). It is on the server, and one AI call from the laptop has reached Anthropic. The Supplier Seats for l and W have Gateway keys and a route to it. The summarizer (`suppliers/summarizer`) fills the one for l and the hat (`suppliers/hat`) the one for W. Each has its first eval, and neither is deployed yet. No other Supplier and no QA uses AI, and a Provenance Record does not show cost yet. Nothing else from week 3 onward is built.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 is built: `mise run deploy` puts the Corporation on a server and `mise run deploy-page` uploads the page to Cloudflare, each ending with a check of the live site ([production.md](production.md)). The Greeting is public, the daily schedule publishes a new one, and the server's speed limit and restart have been checked. Each container has a memory limit. Week 3 has started: the AI Gateway runs beside the other parts, and the Publisher asks it what each Order Attempt cost ([gateway.md](gateway.md)). It is on the server, and one AI call from the laptop has reached Anthropic. [The Suppliers](#the-suppliers) table says which Supplier Seats have a real Supplier. QA does not use AI yet, and a Provenance Record does not show cost yet. Nothing else from week 3 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -65,15 +65,15 @@ The other Procurement Stats are not part of the delivery. The AI Gateway records
 
 ### The Suppliers
 
-| Supplier Seat | Method | Main risk | Safeguard |
-|---|---|---|---|
-| **H** | An engineer agent writes code that draws an H | Unsafe code | Sandbox |
-| **e** | A statistician agent writes code to find the most common letter in a public-domain novel | Unsafe or wrong code | Sandbox, QA |
-| **l** | Summarizes the start of the Wikipedia page for "L", its first 1,000 characters, in one letter | Prompt injection from the page | Page treated as data; answer limited to one character; access to Wikipedia only |
-| **o** | One agent draws a circle; another certifies whether it is an "o", a zero or a circle | The judge is wrong | Labeled test set |
-| **W** | Draws from a hat of `W`, `w`, `VV` and `ω`, asking "is this the letter W?" until the answer is yes | The judge is wrong, or never says yes | Labeled test set; maximum 100 draws |
-| **r** | Interviews a pirate who insists on "the C" | The conversation never ends | Turn limit |
-| **d** | Accepts only correctly completed forms, through MCP tools, and works only at night | Long waits | Saved state; the Publisher resumes later |
+| Supplier Seat | Filled by | Method | Main risk | Safeguard |
+|---|---|---|---|---|
+| **H** | Stand-in | An engineer agent writes code that draws an H | Unsafe code | Sandbox |
+| **e** | Stand-in | A statistician agent writes code to find the most common letter in a public-domain novel | Unsafe or wrong code | Sandbox, QA |
+| **l** | `summarizer`, not deployed yet | Summarizes the start of the Wikipedia page for "L", its first 1,000 characters, in one letter | Prompt injection from the page | Page treated as data; answer limited to one character; access to Wikipedia only |
+| **o** | Stand-in | One agent draws a circle; another certifies whether it is an "o", a zero or a circle | The judge is wrong | Labeled test set |
+| **W** | `hat`, not deployed yet | Draws from a hat of `W`, `w`, `VV` and `ω`, asking "is this the letter W?" until the answer is yes | The judge is wrong, or never says yes | Labeled test set; maximum 100 draws |
+| **r** | Stand-in | Interviews a pirate who insists on "the C" | The conversation never ends | Turn limit |
+| **d** | Stand-in | Accepts only correctly completed forms, through MCP tools, and works only at night | Long waits | Saved state; the Publisher resumes later |
 
 The hat needs about two draws on average, which keeps its AI calls few. Its `W` and `w` are both the letter wanted, so the W that Visitors see may be either.
 
@@ -198,7 +198,7 @@ contract-tests/       tests any Supplier must pass
 publisher/            the LangGraph Publisher
 gateway/              the AI Gateway
 qa/                   checks on each Letter
-suppliers/stand-in/   one codebase, run seven times
+suppliers/stand-in/   one codebase for every Supplier Seat with no real Supplier
 page/                 the React page
 publisher/wrangler/   the version of Cloudflare's upload tool
 scripts/deploy        puts merged code and the secrets on the server
@@ -215,16 +215,22 @@ secrets/              local secrets, which git ignores
 docs/
 ```
 
-Each real Supplier is a folder in `suppliers/`, named for its method: `summarizer` for l and `hat` for W. Its evals go in an `evals` folder inside it.
+Each real Supplier is a folder in `suppliers/`, named for its method, such as `hat`. The tests find it by these names:
+
+- **Name:** `suppliers.toml` calls it by its folder's name. It is the Python package of that name, with `_` for each `-`, in its `src` folder, and it has a `create_app` factory.
+- **Tests:** they go in its `tests` folder. If it uses AI, `tests/fake_ai.py` there answers it in the end-to-end test ([tests/test_end_to_end.py](../tests/test_end_to_end.py) says what the file holds).
+- **Evals:** they go in its `evals` folder.
+
+A new one must still be listed in `pyproject.toml`, including the import boundaries, and given a service in `compose.yaml`. A test fails if the import boundaries miss one.
 
 How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modules-with-enforced-layers.md).
 
 **Running locally**
 
-- Docker Compose runs the Publisher, five Stand-ins, the summarizer, the hat, QA, the AI Gateway, Postgres, the page and l's relay to Wikipedia. The Stand-ins share one codebase, and a setting tells each container its Character.
-- `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Published Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database. The summarizer and the hat need the [development AI key](gateway.md#the-development-ai-key): without it, the Orders for l and W fail, so a new database has no Published Greeting.
+- Docker Compose runs the Publisher, a Supplier for each Supplier Seat, QA, the AI Gateway, Postgres, the page and l's relay to Wikipedia. The Stand-ins share one codebase, and a setting tells each container its Character.
+- `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Published Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database. A Supplier that uses AI needs the [development AI key](gateway.md#the-development-ai-key): without it, its Orders fail, so a new database has no Published Greeting.
 - The Publisher is a command, not a server, so its container runs only while there is work. If one is already working, a second stops at once and leaves its Orders to the first ([ADR 0007](adr/0007-few-deep-modules-with-enforced-layers.md)).
-- Each Supplier Seat has its own network, shared by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it must be given a route. "l" may reach only Wikipedia: a small nginx container, `wikipedia`, is on its Supplier Seat's network and on one with a route out. It answers one address, always by fetching the same page, and nothing that its caller sends goes on ([suppliers/summarizer/wikipedia.conf](../suppliers/summarizer/wikipedia.conf)). It names no contact in its User-Agent, though Wikipedia asks for one. The AI Gateway is on the database's network and has one of its own to the internet. It also joins the network of each Supplier Seat that uses AI, which so far are those of l and W.
+- Each Supplier Seat has its own network, shared by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it must be given a route. "l" may reach only Wikipedia: a small nginx container, `wikipedia`, is on its Supplier Seat's network and on one with a route out. It answers one address, always by fetching the same page, and nothing that its caller sends goes on ([suppliers/summarizer/wikipedia.conf](../suppliers/summarizer/wikipedia.conf)). It names no contact in its User-Agent, though Wikipedia asks for one. The AI Gateway is on the database's network and has one of its own to the internet. It also joins the network of each Supplier Seat that uses AI.
 - `suppliers.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Supplier Seat's network in `compose.yaml` and change its entry in `suppliers.toml`.
 - The tests do not use Docker. `harness.py` runs the same QA and Suppliers as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.
 - The Contract works over web requests, using FastAPI and Pydantic. The shared package is the source, and an OpenAPI specification is generated from it. Contract tests use only web requests, so a Supplier need not use our package.
@@ -233,7 +239,7 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 **Secrets**
 
 - In production they come from the Owner's Keychain and stay in a private folder on the server ([ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md)). The rest of this list is about running locally.
-- Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Each goes only where it is used: the Publisher's Database password, the AI Gateway's Database password and the Gateway keys of the Publisher and of the Supplier Seats for l and W.
+- Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Each goes only where it is used: the Publisher's Database password, the AI Gateway's Database password and the Gateway keys of the Publisher and of each Supplier Seat that uses AI.
 - `mise run setup` and `mise run up` create each of these at random if there is none, and never replace one. Postgres stores the Publisher's password when the database is first created, so losing it means starting again with `docker compose down --volumes`, which deletes every Order and Letter. The AI Gateway's password is set again at each start.
 - The development AI key is kept in `secrets/` too, and only the laptop's AI Gateway receives it ([gateway.md](gateway.md#the-development-ai-key)).
 - Gitleaks scans each commit, and GitHub's push protection is turned on.

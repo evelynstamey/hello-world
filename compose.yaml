@@ -6,7 +6,7 @@
 #
 # The AI Gateway joins the database's network, where the Publisher also reaches it, and one with
 # a route to the internet. It also joins the network of each Supplier Seat that uses AI
-# (ADR 0016). The Supplier Seats for "l" and "W" use it.
+# (ADR 0016).
 #
 # Each container has a memory limit, so a part that uses too much is stopped instead of taking
 # memory from the others (ADR 0014). `memswap_limit` is memory and swap together.
