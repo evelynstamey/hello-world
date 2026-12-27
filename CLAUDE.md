@@ -17,7 +17,7 @@ mise run check    # every commit hook, then import boundaries and types
 mise run test     # every test, with a real Postgres and Chrome
 mise run up       # publish the Greeting and show it at http://127.0.0.1:8080
 mise run down     # stop what `up` started, and keep the database
-mise run eval hat # measure an AI judge; costs money, needs the development AI key
+mise run eval <name>  # run a Supplier's evals (hat, summarizer); costs money, ask the Owner first
 mise run deploy   # put merged code on the server (docs/production.md); ask the Owner first
 mise run deploy-page   # upload the merged page to Cloudflare; ask the Owner first
 ```

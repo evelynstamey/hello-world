@@ -23,7 +23,11 @@ import httpx
 ROOT = Path(__file__).parent
 LOGS = ROOT / ".dev"
 # How to start each Supplier. A new one adds its line here.
-SUPPLIERS = {"hat": "hat:create_app", "stand-in": "stand_in:create_app"}
+SUPPLIERS = {
+    "hat": "hat:create_app",
+    "stand-in": "stand_in:create_app",
+    "summarizer": "summarizer:create_app",
+}
 # The callers that the tests give a Gateway key.
 CALLERS = ("publisher", "l", "W")
 
@@ -54,11 +58,13 @@ def gateway_keys(secrets: Path) -> dict[str, Path]:
 
 
 @contextmanager
-def servers(config: Path, keys: Mapping[str, Path]) -> Iterator[None]:
+def servers(
+    config: Path, keys: Mapping[str, Path], wikipedia_url: str
+) -> Iterator[None]:
     """QA and the Supplier for each Supplier Seat.
 
     A Supplier that is not a Stand-in is told where the AI Gateway is, and where its
-    Gateway key is, which `keys` must hold.
+    Gateway key is, which `keys` must hold. `wikipedia_url` is where the page for "L" is.
     """
     settings = tomllib.loads(config.read_text())
     running = {settings["qa"]: _serve(settings["qa"], "qa.app:app")}
@@ -67,6 +73,7 @@ def servers(config: Path, keys: Mapping[str, Path]) -> Iterator[None]:
         if seat["supplier"] != "stand-in":
             env["GATEWAY_URL"] = settings["gateway"]
             env["GATEWAY_KEY_FILE"] = str(keys[character])
+            env["WIKIPEDIA_URL"] = wikipedia_url
         app = SUPPLIERS[seat["supplier"]]
         running[seat["url"]] = _serve(seat["url"], app, **env)
     with ExitStack() as stack:

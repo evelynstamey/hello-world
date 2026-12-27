@@ -72,7 +72,7 @@ run = "coverage combine --quiet .coverage-parts .coverage-end-to-end && coverage
 [tasks.test-parts]
 description = "Test the AI Gateway, Publisher, QA and Suppliers alone"
 env = { COVERAGE_FILE = ".coverage-parts" }
-run = "pytest -q --cov --cov-report= gateway/tests publisher/tests qa/tests suppliers/hat/tests"
+run = "pytest -q --cov --cov-report= gateway/tests publisher/tests qa/tests suppliers/hat/tests suppliers/summarizer/tests"
 
 [tasks.test-end-to-end]
 description = "Test every part and the page together"
