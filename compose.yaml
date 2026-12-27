@@ -5,8 +5,8 @@
 # its Supplier Seat's network and change suppliers.toml. Nothing about the Publisher changes.
 #
 # The AI Gateway joins the database's network, where the Publisher also reaches it, and one with
-# a route to the internet. A Supplier Seat that uses AI adds the AI Gateway to its network
-# (ADR 0016). None does yet.
+# a route to the internet. It also joins the network of each Supplier Seat that uses AI
+# (ADR 0016). Those for "l" and "W" are ready, though their Stand-ins use none.
 #
 # Each container has a memory limit, so a part that uses too much is stopped instead of taking
 # memory from the others (ADR 0014). `memswap_limit` is memory and swap together.
@@ -129,13 +129,20 @@ services:
       AI_KEY_FILE: /run/secrets/ai_key
       # Only the callers that use the AI Gateway have a Gateway key.
       GATEWAY_KEY_publisher_FILE: /run/secrets/gateway_key_publisher
+      GATEWAY_KEY_l_FILE: /run/secrets/gateway_key_l
+      GATEWAY_KEY_W_FILE: /run/secrets/gateway_key_w
       DAILY_LIMIT: "1" # dollars for each caller
-    secrets: [ai_key, gateway_database_password, gateway_key_publisher]
+    secrets:
+      - ai_key
+      - gateway_database_password
+      - gateway_key_publisher
+      - gateway_key_l
+      - gateway_key_w
     # It is on several networks, so it must pass no traffic between them.
     cap_drop: [ALL]
     sysctls:
       net.ipv4.ip_forward: "0"
-    networks: [database, gateway-internet]
+    networks: [database, gateway-internet, seat-l, seat-w]
     depends_on:
       gateway-database:
         condition: service_completed_successfully
@@ -249,6 +256,10 @@ secrets:
     file: secrets/gateway_database_password
   gateway_key_publisher:
     file: secrets/gateway_key_publisher
+  gateway_key_l:
+    file: secrets/gateway_key_l
+  gateway_key_w:
+    file: secrets/gateway_key_w
   # The development AI key. It never goes to the server.
   ai_key:
     file: secrets/ai_key

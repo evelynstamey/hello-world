@@ -22,6 +22,10 @@ import httpx
 
 ROOT = Path(__file__).parent
 LOGS = ROOT / ".dev"
+# How to start each Supplier. A new one adds its line here.
+SUPPLIERS = {"stand-in": "stand_in:create_app"}
+# The callers that the tests give a Gateway key.
+CALLERS = ("publisher", "l", "W")
 
 
 @contextmanager
@@ -41,16 +45,30 @@ def postgres(data: Path, port: int) -> Iterator[str]:
         yield f"postgresql://postgres@127.0.0.1:{port}/postgres"
 
 
+def gateway_keys(secrets: Path) -> dict[str, Path]:
+    """Made-up Gateway keys in `secrets`, one file for each caller."""
+    keys = {caller: secrets / f"gateway_key_{caller.lower()}" for caller in CALLERS}
+    for caller, path in keys.items():
+        path.write_text(f"made-up-{caller}")
+    return keys
+
+
 @contextmanager
-def servers(config: Path) -> Iterator[None]:
-    """QA and the Supplier for each Supplier Seat. It can only start Stand-ins so far."""
+def servers(config: Path, keys: Mapping[str, Path]) -> Iterator[None]:
+    """QA and the Supplier for each Supplier Seat.
+
+    A Supplier that is not a Stand-in is told where the AI Gateway is, and where its
+    Gateway key is, which `keys` must hold.
+    """
     settings = tomllib.loads(config.read_text())
     running = {settings["qa"]: _serve(settings["qa"], "qa.app:app")}
     for character, seat in settings["seats"].items():
-        if seat["supplier"] == "stand-in":
-            running[seat["url"]] = _serve(
-                seat["url"], "stand_in:create_app", CHARACTER=character
-            )
+        env = {"CHARACTER": character}
+        if seat["supplier"] != "stand-in":
+            env["GATEWAY_URL"] = settings["gateway"]
+            env["GATEWAY_KEY_FILE"] = str(keys[character])
+        app = SUPPLIERS[seat["supplier"]]
+        running[seat["url"]] = _serve(seat["url"], app, **env)
     with ExitStack() as stack:
         for server in running.values():
             stack.enter_context(server)
@@ -92,26 +110,26 @@ def _wait_for(ready: Callable[[], bool], seconds: float = 20) -> None:
 
 
 @contextmanager
-def gateway(url: str, database_url: str, secrets: Path, anthropic_url: str):
-    """The AI Gateway, with made-up keys in `secrets`, sending AI calls to `anthropic_url`.
+def gateway(
+    url: str, database_url: str, keys: Mapping[str, Path], anthropic_url: str
+) -> Iterator[None]:
+    """The AI Gateway, with a made-up AI key, sending AI calls to `anthropic_url`.
 
-    Yields the Gateway key files of the Publisher and of the Supplier Seat for "l".
+    `keys` are the Gateway key files that `gateway_keys` made.
     """
-    keys = {name: secrets / name for name in ("ai_key", "publisher", "l")}
-    for name, path in keys.items():
-        path.write_text(f"made-up-{name}")
+    ai_key = keys["publisher"].with_name("ai_key")
+    ai_key.write_text("made-up-ai_key")
     env = {
         "DATABASE_URL": database_url,
-        "AI_KEY_FILE": str(keys["ai_key"]),
-        "GATEWAY_KEY_publisher_FILE": str(keys["publisher"]),
-        "GATEWAY_KEY_l_FILE": str(keys["l"]),
+        "AI_KEY_FILE": str(ai_key),
+        **{f"GATEWAY_KEY_{caller}_FILE": str(path) for caller, path in keys.items()},
         "DAILY_LIMIT": "1",
         "ANTHROPIC_URL": anthropic_url,
     }
     port = str(urlsplit(url).port)
     with _running([sys.executable, "-m", "gateway", "--port", port], env):
         _wait_for(lambda: httpx.get(f"{url}/health").is_success)
-        yield keys["publisher"], keys["l"]
+        yield
 
 
 def publisher(

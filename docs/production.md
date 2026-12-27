@@ -174,7 +174,7 @@ Expect:
 
   `ssh hello-world docker ps` then prints a row of column headings, starting with `CONTAINER ID`.
 
-- Six Keychain entries. Each command asks for the value, so it stays out of the shell's history. Generate the two database passwords and the Gateway key, each separately, with `openssl rand -hex 32`. The AI key is the one for the production workspace ([Anthropic needs](#anthropic-needs)). The Cloudflare account ID can be grabbed from the `https://dash.cloudflare.com/` URL. The Cloudflare API token must be generated in the Cloudflare console.
+- Eight Keychain entries. Each command asks for the value, so it stays out of the shell's history. Generate the two database passwords and the three Gateway keys, each separately, with `openssl rand -hex 32`. The AI key is the one for the production workspace ([Anthropic needs](#anthropic-needs)). The Cloudflare account ID can be grabbed from the `https://dash.cloudflare.com/` URL. The Cloudflare API token must be generated in the Cloudflare console.
 
   ```sh
   security add-generic-password -s hello-world -a database_password -w
@@ -186,6 +186,14 @@ Expect:
 
   ```sh
   security add-generic-password -s hello-world -a gateway_key_publisher -w
+  ```
+
+  ```sh
+  security add-generic-password -s hello-world -a gateway_key_l -w
+  ```
+
+  ```sh
+  security add-generic-password -s hello-world -a gateway_key_w -w
   ```
 
   ```sh
@@ -331,6 +339,8 @@ These steps use `doctl`, DigitalOcean's command-line tool, on the laptop. Never 
 ## Changing other secrets
 
 To change an AI key, a Gateway key or the AI Gateway's Database password, replace its Keychain entry with `security add-generic-password -U`, then run `mise run deploy`. The deployment replaces the AI Gateway, which reads them only when it starts.
+
+When merged code adds a new secret, such as the Gateway key of another caller, add its [Keychain entry](#the-laptop-needs) before the next deployment. Until then, `mise run deploy` stops without changing anything on the server.
 
 If an AI key might be stolen, disable it in the Claude Console first.
 

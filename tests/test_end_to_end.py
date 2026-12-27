@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler
 from http.server import SimpleHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 
-import httpx
+import anthropic
 import psycopg
 import pytest
 from playwright.sync_api import expect
@@ -25,7 +25,13 @@ from publisher.clients import HttpGateway
 
 
 @pytest.fixture(scope="module")
-def config(tmp_path_factory, free_port):
+def keys(tmp_path_factory):
+    """The Gateway key file of each caller."""
+    return harness.gateway_keys(tmp_path_factory.mktemp("secrets"))
+
+
+@pytest.fixture(scope="module")
+def config(tmp_path_factory, free_port, keys):
     """The real suppliers.toml, moved to free ports and a temporary site."""
     directory = tmp_path_factory.mktemp("corporation")
     text = (harness.ROOT / "suppliers.toml").read_text()
@@ -36,7 +42,7 @@ def config(tmp_path_factory, free_port):
     text = text.replace(settings["publish_to"], str(directory / "site"))
     path = directory / "suppliers.toml"
     path.write_text(text)
-    with harness.servers(path):
+    with harness.servers(path, keys):
         yield path
 
 
@@ -46,7 +52,10 @@ class FakeAnthropic(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers["content-length"]))
         usage = {"input_tokens": 1000, "output_tokens": 100}
-        answer = json.dumps({"type": "message", "usage": usage}).encode()
+        content = [{"type": "text", "text": "L"}]
+        answer = json.dumps(
+            {"type": "message", "content": content, "usage": usage}
+        ).encode()
         self.send_response(200)
         self.send_header("content-type", "application/json")
         self.send_header("content-length", str(len(answer)))
@@ -55,24 +64,22 @@ class FakeAnthropic(BaseHTTPRequestHandler):
 
 
 @pytest.fixture(scope="module")
-def gateway(config, database_url, tmp_path_factory):
-    """The AI Gateway, and the Gateway key files of the Publisher and the Seat for "l"."""
+def gateway(config, database_url, keys):
+    """The AI Gateway, sending its AI calls to the fake Anthropic."""
     url = tomllib.loads(config.read_text())["gateway"]
-    secrets = tmp_path_factory.mktemp("secrets")
     with ThreadingHTTPServer(("127.0.0.1", 0), FakeAnthropic) as anthropic:
         threading.Thread(target=anthropic.serve_forever, daemon=True).start()
         anthropic_url = f"http://127.0.0.1:{anthropic.server_port}"
-        with harness.gateway(url, database_url, secrets, anthropic_url) as keys:
-            yield url, *keys
+        with harness.gateway(url, database_url, keys, anthropic_url):
+            yield url
         anthropic.shutdown()
 
 
 @pytest.fixture(scope="module")
-def site(config, database_url, gateway):
+def site(config, database_url, gateway, keys):
     """What the Publisher ships for one Bulk Order."""
-    publisher_key = gateway[1]
-    harness.publisher(config, database_url, publisher_key, "order")
-    harness.publisher(config, database_url, publisher_key, "work")
+    harness.publisher(config, database_url, keys["publisher"], "order")
+    harness.publisher(config, database_url, keys["publisher"], "work")
     return config.parent / "site"
 
 
@@ -84,14 +91,18 @@ def test_the_publisher_saves_what_each_order_attempt_cost(site, database_url):
     assert rows == [(0, 0)] * 10  # the Stand-ins use no AI
 
 
-def test_the_publisher_reads_the_cost_of_ai_calls_from_the_gateway(gateway):
-    url, publisher_key, seat_key = gateway
-    httpx.post(
-        f"{url}/v1/messages",
-        headers={"x-api-key": seat_key.read_text(), "order-attempt-id": "one-attempt"},
-        json={"model": "claude-haiku-5-5", "max_tokens": 100, "messages": []},
-    ).raise_for_status()
-    cost = HttpGateway(url, publisher_key.read_text())("one-attempt")
+@pytest.mark.parametrize("seat", ["l", "W"])
+def test_the_publisher_reads_the_cost_of_ai_calls_from_the_gateway(gateway, keys, seat):
+    attempt = f"one-attempt-{seat}"
+    client = anthropic.Anthropic(base_url=gateway, api_key=keys[seat].read_text())
+    answer = client.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=100,
+        messages=[{"role": "user", "content": "Which letter?"}],
+        extra_headers={"Order-Attempt-Id": attempt},
+    )
+    assert [block.text for block in answer.content if block.type == "text"] == ["L"]
+    cost = HttpGateway(gateway, keys["publisher"].read_text())(attempt)
     assert (cost.ai_calls, cost.input_tokens, cost.output_tokens) == (1, 1000, 100)
     assert cost.cost_usd == Decimal("0.00015")
 

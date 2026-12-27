@@ -24,7 +24,7 @@ description = "Create the local secrets that are missing"
 run = """
 umask 077
 mkdir -p secrets
-for name in database_password gateway_database_password gateway_key_publisher; do
+for name in database_password gateway_database_password gateway_key_publisher gateway_key_l gateway_key_w; do
   if [ ! -e "secrets/$name" ]; then
     value=$(openssl rand -hex 32)
     printf %s "$value" > "secrets/$name"
