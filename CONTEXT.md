@@ -80,6 +80,22 @@ _Avoid_: Attempt, iteration, loop
 The only route from the Corporation to AI, and the only source of token and money figures.
 _Avoid_: Proxy, AI service
 
+**Caller**:
+A part of the Corporation that uses the AI Gateway: each Supplier Seat that uses AI, QA and the Publisher. The AI Gateway knows each one by its Gateway key.
+_Avoid_: Client, user, consumer
+
+**AI call**:
+One request for an answer from a model, which a caller sends through the AI Gateway. The AI Gateway records the tokens and cost of each.
+_Avoid_: Prompt, completion, API request
+
+**Daily limit**:
+The most that one caller may spend on AI from one midnight UTC to the next.
+_Avoid_: Quota, allowance, daily budget
+
+**Spent limit**:
+A limit with nothing left to spend: a caller's daily limit, or the monthly limit that Anthropic enforces on a workspace. The AI Gateway gives the same error for both.
+_Avoid_: Exhausted quota, rate limit (which limits speed, and passes by itself)
+
 **AI Budget**:
 The most that the Corporation may spend on AI in one calendar month. Hosting is not part of it.
 _Avoid_: Budget, cap
