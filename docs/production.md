@@ -259,7 +259,7 @@ Do this once, for the first deployment that includes the AI Gateway. The server 
    docker compose -f compose.yaml -f compose.production.yaml ps -a gateway gateway-database
    ```
 
-   `gateway` is healthy, and `gateway-database` has exited with code 0. This does not show that the AI key works, because nothing on the server makes an AI call yet.
+   `gateway` is healthy, and `gateway-database` has exited with code 0. This does not show that the AI key works. The first W that the hat makes does.
 
 7. Measure the server's memory again with `free -h` and `docker stats --no-stream`, and add the result to [ADR 0014](adr/0014-stay-on-2-gib-until-measured.md#measurements).
 
