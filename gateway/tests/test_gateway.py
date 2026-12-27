@@ -311,7 +311,8 @@ def test_a_supplier_without_a_usable_order_attempt_id_is_refused(start, attempt)
 @pytest.mark.parametrize(
     "change",
     [
-        {"model": "claude-fable-5-2"},
+        {"model": "claude-sonnet-5-6"},
+        {"model": "claude-opus-5-6"},
         {"model": None},
         {"stream": True},
         {"speed": "fast"},
@@ -394,13 +395,16 @@ def test_a_gateway_key_is_also_taken_from_x_api_key(start):
     assert response.json()["caller"] == "qa"
 
 
-def test_the_length_of_each_answer_is_capped(start):
+def test_a_request_for_too_long_an_answer_is_refused(start):
     gateway = start(max_answer_tokens=50)
 
-    gateway.ask(max_tokens=100)
-    gateway.ask(max_tokens=20)
+    with pytest.raises(anthropic.BadRequestError, match="at most 50"):
+        gateway.ask(max_tokens=51)
 
-    assert [request["max_tokens"] for request in gateway.fake.requests] == [50, 20]
+    assert gateway.fake.requests == []
+    assert gateway.recorded() == []
+    gateway.ask(max_tokens=50)
+    assert gateway.fake.requests[0]["max_tokens"] == 50
 
 
 def test_tools_that_the_caller_runs_itself_are_forwarded(start):
@@ -575,13 +579,13 @@ def test_a_failure_of_the_gateway_itself_is_not_tried_again(start):
             "0.0050005",
         ),
         (
-            "claude-sonnet-5-6",
+            "claude-haiku-5-5",
             calls.Usage(1000, 1000, 1000, 1000, 1000),
             None,
-            "0.0186",
+            "0.000935",
         ),
-        ("claude-opus-5-6", calls.Usage(1000, output_tokens=1000), "us", "0.0264"),
-        ("claude-opus-5-6", calls.Usage(1000, output_tokens=1000), "global", "0.024"),
+        ("claude-haiku-5-5", calls.Usage(1000, output_tokens=1000), "us", "0.00066"),
+        ("claude-haiku-5-5", calls.Usage(1000, output_tokens=1000), "global", "0.0006"),
     ],
 )
 def test_prices(model, usage, geo, dollars):

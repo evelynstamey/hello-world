@@ -104,7 +104,7 @@ _FIELDS = {
 
 
 def prepare(request: object, max_answer_tokens: int) -> dict[str, Any]:
-    """The request to forward to Anthropic, with the length of its answer capped."""
+    """The request to forward to Anthropic, unless the AI Gateway refuses it."""
     if not isinstance(request, dict):
         raise invalid("The body must be a JSON object")
     if unknown := sorted(request.keys() - _FIELDS):
@@ -117,6 +117,8 @@ def prepare(request: object, max_answer_tokens: int) -> dict[str, Any]:
     max_tokens = request.get("max_tokens")
     if type(max_tokens) is not int or max_tokens < 1:
         raise invalid("max_tokens must be a positive whole number")
+    if max_tokens > max_answer_tokens:
+        raise invalid(f"max_tokens may be at most {max_answer_tokens}")
     messages = request.get("messages")
     if not isinstance(messages, list):
         raise invalid("messages must be a list")
@@ -131,7 +133,7 @@ def prepare(request: object, max_answer_tokens: int) -> dict[str, Any]:
         if isinstance(message, dict):
             _refuse_fetched_content(message.get("content"))
     _refuse_fetched_content(request.get("system"))
-    forwarded = {**request, "max_tokens": min(max_tokens, max_answer_tokens)}
+    forwarded = dict(request)
     forwarded.pop("stream", None)
     return forwarded
 
@@ -218,8 +220,6 @@ class Price:
 # Columns: input, 5-minute cache write, 1-hour cache write, cache read, output.
 PRICES = {
     "claude-haiku-5-5": Price.per_million("0.10", "0.125", "0.20", "0.01", "0.50"),
-    "claude-sonnet-5-6": Price.per_million("2", "2.50", "4", "0.10", "10"),
-    "claude-opus-5-6": Price.per_million("4", "5", "8", "0.20", "20"),
 }
 # Haiku 5.5 charges more for the whole call when its prompt is longer than this.
 _LONG_PROMPT = 100_000

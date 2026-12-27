@@ -28,10 +28,10 @@ client.messages.create(..., extra_headers={"Order-Attempt-Id": attempt_id})
 ```
 
 - **`Order-Attempt-Id`:** every Supplier Seat must send it, as letters, digits, `-` or `_`, up to 128 of them. QA and the Publisher need none, and any they send is ignored.
-- **Models:** `claude-haiku-5-5`, `claude-sonnet-5-6` and `claude-opus-5-6`. Their prices are in `gateway/src/gateway/calls.py`.
+- **Model:** only `claude-haiku-5-5`, for now. A model is accepted once it has a price in `gateway/src/gateway/calls.py`.
 - **Request fields:** `model`, `max_tokens`, `messages`, `system`, `stop_sequences`, `temperature`, `top_p`, `top_k`, `thinking`, `output_config`, `tools`, `tool_choice`, `cache_control` and `stream: false`. Anthropic itself may refuse some of these for some models.
 - **Refused:** every other field, streaming, beta features, Anthropic's own tools (web search and the like), content at a URL or in an uploaded file, and a body over 4 MiB.
-- **Length:** a `max_tokens` above `MAX_ANSWER_TOKENS` is lowered to it. The answer then stops with `stop_reason: "max_tokens"`.
+- **Length:** a `max_tokens` above `MAX_ANSWER_TOKENS` is refused, and nothing is sent or recorded.
 - **One at a time:** each caller's calls take turns, so a second one waits for the first. A caller can pass its daily limit by one call.
 
 ## Errors
