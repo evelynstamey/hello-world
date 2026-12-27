@@ -84,13 +84,13 @@ _Avoid_: Proxy, AI service
 The most that the Corporation may spend on AI in one calendar month. Hosting is not part of it.
 _Avoid_: Budget, cap
 
-**Port**:
-The Publisher's opening for one Character, always filled by exactly one Supplier. "Hello World" needs seven. It is not a network port.
+**Supplier Seat**:
+The Publisher's standing place for the Supplier of one Character, always filled by exactly one Supplier. The Supplier can change, but the Supplier Seat stays. "Hello World" needs seven.
 _Supply chain_: Source list entry
-_Avoid_: Slot, socket, plugin
+_Avoid_: Port, slot, socket, plugin
 
 **Stand-in**:
-The plain default Supplier that fills a Port until a real one is plugged in.
+The plain default Supplier that fills a Supplier Seat until a real one is plugged in.
 _Supply chain_: Interim supplier
 _Avoid_: Mock, stub, placeholder
 
@@ -136,7 +136,7 @@ _Avoid_: User, customer
 Use these names only for the patterns, and only with the meanings here. Strategy and Proxy come from the [Refactoring Guru catalog](https://refactoring.guru/design-patterns/catalog), and [ADR 0008](docs/adr/0008-suppliers-are-strategies-behind-proxies.md) says how the code must follow them. Process Manager comes from [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/patterns/messaging/ProcessManager.html), and [ADR 0002](docs/adr/0002-langgraph-for-the-publisher-only.md) says why the Publisher is one.
 
 **Strategy**:
-The behavioral pattern that makes Suppliers interchangeable within one Port. Each Supplier is one strategy: its own method of making Letters, used by the Publisher through one shared interface. Suppliers of different Characters share that interface but cannot replace each other.
+The behavioral pattern that makes Suppliers interchangeable within one Supplier Seat. Each Supplier is one strategy: its own method of making Letters, used by the Publisher through one shared interface. Suppliers of different Characters share that interface but cannot replace each other.
 _Avoid_: Plugin, driver
 
 **Proxy**:

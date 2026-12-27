@@ -1,4 +1,4 @@
-# Which Supplier fills each Port. To swap one, change its entry here and nothing else.
+# Which Supplier fills each Supplier Seat. To swap one, change its entry here and nothing else.
 # The addresses are the ones that containers use (compose.yaml).
 greeting = "Hello World"
 publish_to = "/site"
@@ -7,37 +7,37 @@ order_attempts = 3
 order_age_limit = 86400
 qa = "http://qa:8000"
 
-[ports.H]
+[seats.H]
 supplier = "stand-in"
 url = "http://supplier-h:8000"
 time_limit = 60
 
-[ports.e]
+[seats.e]
 supplier = "stand-in"
 url = "http://supplier-e:8000"
 time_limit = 60
 
-[ports.l]
+[seats.l]
 supplier = "stand-in"
 url = "http://supplier-l:8000"
 time_limit = 60
 
-[ports.o]
+[seats.o]
 supplier = "stand-in"
 url = "http://supplier-o:8000"
 time_limit = 60
 
-[ports.W]
+[seats.W]
 supplier = "stand-in"
 url = "http://supplier-w:8000"
 time_limit = 60
 
-[ports.r]
+[seats.r]
 supplier = "stand-in"
 url = "http://supplier-r:8000"
 time_limit = 60
 
-[ports.d]
+[seats.d]
 supplier = "stand-in"
 url = "http://supplier-d:8000"
 time_limit = 60

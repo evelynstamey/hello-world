@@ -43,13 +43,13 @@ def postgres(data: Path, port: int) -> Iterator[str]:
 
 @contextmanager
 def servers(config: Path) -> Iterator[None]:
-    """QA and the Supplier for each Port. It can only start Stand-ins so far."""
+    """QA and the Supplier for each Supplier Seat. It can only start Stand-ins so far."""
     settings = tomllib.loads(config.read_text())
     running = {settings["qa"]: _serve(settings["qa"], "qa.app:app")}
-    for character, port in settings["ports"].items():
-        if port["supplier"] == "stand-in":
-            running[port["url"]] = _serve(
-                port["url"], "stand_in:create_app", CHARACTER=character
+    for character, seat in settings["seats"].items():
+        if seat["supplier"] == "stand-in":
+            running[seat["url"]] = _serve(
+                seat["url"], "stand_in:create_app", CHARACTER=character
             )
     with ExitStack() as stack:
         for server in running.values():

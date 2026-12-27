@@ -1,4 +1,4 @@
-"""Every Supplier must pass these before it fills a Port. They use only web requests.
+"""Every Supplier must pass these before it fills a Supplier Seat. They use only web requests.
 
 uv run pytest contract-tests --supplier http://127.0.0.1:8101 --character H
 """

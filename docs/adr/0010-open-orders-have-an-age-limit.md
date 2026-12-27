@@ -4,7 +4,7 @@ The Publisher closes an open Order without a Letter in two cases: the Order pass
 
 Without this, an Order can stay open with no limit. When QA cannot answer, the Publisher keeps the Letter and asks again, which is right for a short outage. From week 3 QA uses AI, so a spent AI Budget is also an outage, and it can last for weeks. Each Bulk Order would add up to ten open Orders, and all of them would start again, and spend, on the day the AI Budget returned.
 
-The age limit is one day, set as `order_age_limit` in `ports.toml`. One day always includes a night, which "d" needs, and the next Bulk Order arrives as the limit passes.
+The age limit is one day, set as `order_age_limit` in `suppliers.toml`. One day always includes a night, which "d" needs, and the next Bulk Order arrives as the limit passes.
 
 The same outage stops the AI that decides whether to start another Order Attempt. In that case the Publisher gives up and the Order fails. QA has already rejected the Letter, so waiting would protect nothing, and another Order Attempt would need the same AI Budget.
 
