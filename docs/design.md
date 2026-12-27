@@ -147,16 +147,16 @@ Prices and billing rules were checked in December 2026. Buy nothing until week 2
 DigitalOcean's spend alerts do not cap spending, and we found no account-wide limit. These limits do the work instead:
 
 - **Traffic:** the Droplet includes 2,000 GiB of outbound traffic a month, and more costs $0.01 per GiB. Limit the server's outbound speed to 5 Mbps before deploying any code. That is at most about 1,560 GiB a month, containers included. Someone with full control of the server could remove the limit, so it protects against bugs more than break-ins.
-- **Account access:** never put a DigitalOcean API key on the server, because a bug or a thief could use it to create more resources.
+- **Account access:** never put a DigitalOcean personal access token on the server, because a bug or a thief could use it to create more resources.
 - **Alert:** set one at $15, as a warning only.
 
-There is no automatic kill switch, because it would need that API key. The Owner has a manual one:
+There is no automatic kill switch, because it would need that personal access token. The Owner has a manual one:
 
 1. Power off the Droplet from DigitalOcean's website. This stops its traffic and all the code on it. Billing continues and the data is kept.
-2. If an AI key or the Cloudflare token might be stolen, disable that key in the Claude Console and revoke the token in Cloudflare. The server holds only the production key.
+2. If an AI key or the Cloudflare API token might be stolen, disable that key in the Claude Console and revoke the Cloudflare API token in Cloudflare. The server holds only the production key.
 3. Destroy the Droplet only to end its charges or because it can no longer be trusted. This deletes the database, including every Order and Letter, unless there is a copy elsewhere.
 
-The Published Greeting stays up throughout, but a thief with the Cloudflare token can change it until the token is revoked.
+The Published Greeting stays up throughout, but a thief with the Cloudflare API token can change it until that is revoked.
 
 ## How we prove it works
 

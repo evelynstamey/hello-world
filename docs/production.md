@@ -14,7 +14,7 @@ The first two are deployments: they replace code, and make no Letters. Both run 
 
 ## The server needs
 
-Set up the server once, in this order. Put no DigitalOcean API key on it. Replace `<droplet-ip>` with the Droplet's address, and keep that address out of this repo.
+Set up the server once, in this order. Put no DigitalOcean personal access token on it. Replace `<droplet-ip>` with the Droplet's address, and keep that address out of this repo.
 
 ### 1. Make an SSH key
 
@@ -188,7 +188,7 @@ Expect:
 - Two Pages projects that use Direct Upload, with `main` as their production branch: `helloworldcorp` for the page and `helloworldcorp-data` for the Greeting's data. They are at:
   - the page: `https://helloworldcorp.pages.dev`
   - the data: `https://helloworldcorp-data.pages.dev`
-- An API token whose only permission is to edit Pages.
+- A Cloudflare API token whose only permission is to edit Pages.
 
 ## The first time
 
@@ -247,16 +247,16 @@ This was checked on 26 December 2026 by shutting the server down and powering it
 
 ### Shutting down and powering on
 
-These steps use `doctl`, DigitalOcean's command-line tool, on the laptop. Never put the token or `doctl` on the server. Replace `<droplet-id>` with the Droplet's ID, which `doctl compute droplet list` shows.
+These steps use `doctl`, DigitalOcean's command-line tool, on the laptop. Never put the DigitalOcean personal access token or `doctl` on the server. Replace `<droplet-id>` with the Droplet's ID, which `doctl compute droplet list` shows.
 
-1. Generate a personal access token with full access at <https://cloud.digitalocean.com/account/api/tokens>.
+1. Generate a DigitalOcean personal access token with full access at <https://cloud.digitalocean.com/account/api/tokens>.
 2. Install `doctl`:
 
    ```sh
    brew install doctl
    ```
 
-3. Give `doctl` the token:
+3. Give `doctl` the DigitalOcean personal access token:
 
    ```sh
    doctl auth init

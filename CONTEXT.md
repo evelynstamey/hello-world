@@ -131,6 +131,38 @@ _Avoid_: Admin, user
 Anyone viewing the Published Greeting. A Visitor can read Provenance Records but cannot change anything.
 _Avoid_: User, customer
 
+## Secrets and tokens
+
+"Token" alone always means an AI token. Call every access credential by its full name below, because some providers also call theirs a token.
+
+**Token**:
+The unit that AI reads and writes, and that Anthropic charges for. It grants no access to anything.
+_Avoid_: Using it for any secret, such as "the token" for the Cloudflare API token
+
+**Secret**:
+Any value that grants access to something and so must never be committed. Every entry below is one.
+_Avoid_: Credential
+
+**AI key**:
+What Anthropic issues to allow AI calls. Only the AI Gateway holds one. The **production AI key** is on the server, and the **development AI key** is on the laptop.
+_Avoid_: API key, Claude token
+
+**Cloudflare API token**:
+What Cloudflare issues to allow uploads to Cloudflare Pages. `mise run deploy-page` uses it on the laptop, and the Publisher uses it on the server.
+_Avoid_: Cloudflare token, Cloudflare API key
+
+**DigitalOcean personal access token**:
+What DigitalOcean issues to allow control of the account. The Owner gives it to `doctl` on the laptop to shut down and power on the server. It never goes on the server.
+_Avoid_: DigitalOcean token, DigitalOcean API key
+
+**SSH key**:
+The key pair on the laptop that signs the Owner in to the server, both to deploy and to run commands there.
+_Avoid_: Deploy key
+
+**Database password**:
+What the Publisher uses to connect to Postgres. The laptop and the server each have their own.
+_Avoid_: Postgres key
+
 ## Design patterns
 
 Use these names only for the patterns, and only with the meanings here. Strategy and Proxy come from the [Refactoring Guru catalog](https://refactoring.guru/design-patterns/catalog), and [ADR 0008](docs/adr/0008-suppliers-are-strategies-behind-proxies.md) says how the code must follow them. Process Manager comes from [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/patterns/messaging/ProcessManager.html), and [ADR 0002](docs/adr/0002-langgraph-for-the-publisher-only.md) says why the Publisher is one.

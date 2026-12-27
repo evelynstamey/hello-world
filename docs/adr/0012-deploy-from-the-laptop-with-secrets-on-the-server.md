@@ -12,7 +12,7 @@ The secrets stay on the server's disk so that the Corporation restarts by itself
 
 ## Consequences
 
-- Anyone with full control of the server, or a copy of its disk, can read the secrets. Each one must therefore do as little as possible, and [ADR 0011](0011-host-the-page-on-cloudflare-pages.md) limits what the Cloudflare token can reach.
+- Anyone with full control of the server, or a copy of its disk, can read the secrets. Each one must therefore do as little as possible, and [ADR 0011](0011-host-the-page-on-cloudflare-pages.md) limits what the Cloudflare API token can reach.
 - Turning on backups or taking a snapshot would copy the secrets, so revisit this decision first.
 - Only merged code can be deployed, and only from a laptop that has the Keychain entries.
 - Postgres stores its password when the database is first created, so changing it in the Keychain alone locks the Publisher out.
