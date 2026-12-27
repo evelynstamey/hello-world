@@ -13,6 +13,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from publisher import Publisher
+from publisher.clients import HttpGateway
 from publisher.clients import HttpQA
 from publisher.clients import HttpSupplier
 from publisher.fulfilment import Fulfilment
@@ -36,6 +37,7 @@ class Settings(BaseModel):
     order_attempts: int
     order_age_limit: float
     qa: str
+    gateway: str
     seats: dict[str, SupplierSeat]
 
 
@@ -57,7 +59,10 @@ def home(folder: Path) -> Home:
 
 
 def build(
-    settings: Settings, database_url: str, database_password: str | None
+    settings: Settings,
+    database_url: str,
+    database_password: str | None,
+    gateway_key: str,
 ) -> Publisher:
     if (
         missing := {p.character for p in positions(settings.greeting)}
@@ -85,6 +90,7 @@ def build(
             suppliers, HttpQA(settings.qa), settings.order_attempts, checkpointer
         ),
         Site(home(settings.publish_to), settings.greeting),
+        HttpGateway(settings.gateway, gateway_key),
         timedelta(seconds=settings.order_age_limit),
     )
 
@@ -101,7 +107,14 @@ def main() -> None:
     args = parser.parse_args()
 
     settings = Settings.model_validate(tomllib.loads(args.config.read_text()))
-    publisher = build(settings, os.environ["DATABASE_URL"], secret("DATABASE_PASSWORD"))
+    if not (gateway_key := secret("GATEWAY_KEY")):
+        raise SystemExit("GATEWAY_KEY_FILE must name the file with the Gateway key")
+    publisher = build(
+        settings,
+        os.environ["DATABASE_URL"],
+        secret("DATABASE_PASSWORD"),
+        gateway_key,
+    )
     if args.command == "order":
         publisher.submit(args.positions or None)
     else:

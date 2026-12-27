@@ -91,8 +91,32 @@ def _wait_for(ready: Callable[[], bool], seconds: float = 20) -> None:
     raise TimeoutError(f"A server did not start. See {LOGS / 'servers.log'}")
 
 
-def publisher(config: Path, database_url: str, *arguments: str) -> None:
+@contextmanager
+def gateway(url: str, database_url: str, secrets: Path, anthropic_url: str):
+    """The AI Gateway, with made-up keys in `secrets`, sending AI calls to `anthropic_url`.
+
+    Yields the Gateway key files of the Publisher and of the Supplier Seat for "l".
+    """
+    keys = {name: secrets / name for name in ("ai_key", "publisher", "l")}
+    for name, path in keys.items():
+        path.write_text(f"made-up-{name}")
+    env = {
+        "DATABASE_URL": database_url,
+        "AI_KEY_FILE": str(keys["ai_key"]),
+        "GATEWAY_KEY_publisher_FILE": str(keys["publisher"]),
+        "GATEWAY_KEY_l_FILE": str(keys["l"]),
+        "DAILY_LIMIT": "1",
+        "ANTHROPIC_URL": anthropic_url,
+    }
+    port = str(urlsplit(url).port)
+    with _running([sys.executable, "-m", "gateway", "--port", port], env):
+        _wait_for(lambda: httpx.get(f"{url}/health").is_success)
+        yield keys["publisher"], keys["l"]
+
+
+def publisher(
+    config: Path, database_url: str, gateway_key: Path, *arguments: str
+) -> None:
     command = [sys.executable, "-m", "publisher", "--config", config, *arguments]
-    subprocess.run(
-        command, check=True, env={**os.environ, "DATABASE_URL": database_url}
-    )
+    env = {"DATABASE_URL": database_url, "GATEWAY_KEY_FILE": str(gateway_key)}
+    subprocess.run(command, check=True, env={**os.environ, **env})

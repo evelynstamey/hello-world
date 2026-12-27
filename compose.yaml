@@ -4,6 +4,10 @@
 # other. The networks belong to Supplier Seats, not Suppliers: to swap a Supplier, run the new one on
 # its Supplier Seat's network and change suppliers.toml. Nothing about the Publisher changes.
 #
+# The AI Gateway joins the database's network, where the Publisher also reaches it, and one with
+# a route to the internet. A Supplier Seat that uses AI adds the AI Gateway to its network
+# (ADR 0016). None does yet.
+#
 # Each container has a memory limit, so a part that uses too much is stopped instead of taking
 # memory from the others (ADR 0014). `memswap_limit` is memory and swap together.
 name: hello-world
@@ -44,7 +48,8 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres@database/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/database_password
-    secrets: [database_password]
+      GATEWAY_KEY_FILE: /run/secrets/gateway_key_publisher
+    secrets: [database_password, gateway_key_publisher]
     configs:
       - source: suppliers
         target: /suppliers.toml
@@ -79,6 +84,61 @@ services:
       test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, postgres]
       start_period: 60s
       start_interval: 1s
+
+  # Makes the AI Gateway's database and user, then stops. See gateway/database.sql.
+  gateway-database:
+    image: postgres:17
+    mem_limit: 128m
+    memswap_limit: 256m
+    environment:
+      GATEWAY_DATABASE_PASSWORD_FILE: /run/secrets/gateway_database_password
+    entrypoint: [sh, -c]
+    command:
+      - PGPASSWORD="$$(cat /run/secrets/database_password)"
+        exec psql -q -h database -U postgres -f /database.sql
+    secrets: [database_password, gateway_database_password]
+    configs:
+      - source: gateway-database
+        target: /database.sql
+    networks: [database]
+    depends_on:
+      database:
+        condition: service_healthy
+
+  # Run only one, because a caller's calls take turns in its memory.
+  gateway:
+    image: hello-world/gateway
+    mem_limit: 256m
+    memswap_limit: 512m
+    build:
+      context: .
+      args:
+        PACKAGE: gateway
+    command: python -m gateway --host 0.0.0.0
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health")
+      start_period: 30s
+      start_interval: 1s
+    environment:
+      DATABASE_URL: postgresql://gateway@database/gateway
+      DATABASE_PASSWORD_FILE: /run/secrets/gateway_database_password
+      AI_KEY_FILE: /run/secrets/ai_key
+      # Only the callers that use the AI Gateway have a Gateway key.
+      GATEWAY_KEY_publisher_FILE: /run/secrets/gateway_key_publisher
+      DAILY_LIMIT: "1" # dollars for each caller
+    secrets: [ai_key, gateway_database_password, gateway_key_publisher]
+    # It is on several networks, so it must pass no traffic between them.
+    cap_drop: [ALL]
+    sysctls:
+      net.ipv4.ip_forward: "0"
+    networks: [database, gateway-internet]
+    depends_on:
+      gateway-database:
+        condition: service_completed_successfully
 
   qa:
     <<: *python-server
@@ -169,6 +229,8 @@ networks:
   seat-d:
     internal: true
   page:
+  # The AI Gateway's route to Anthropic, and nothing else joins it.
+  gateway-internet:
 
 volumes:
   database:
@@ -177,7 +239,16 @@ volumes:
 configs:
   suppliers:
     file: suppliers.toml
+  gateway-database:
+    file: gateway/database.sql
 
 secrets:
   database_password:
     file: secrets/database_password
+  gateway_database_password:
+    file: secrets/gateway_database_password
+  gateway_key_publisher:
+    file: secrets/gateway_key_publisher
+  # The development AI key. It never goes to the server.
+  ai_key:
+    file: secrets/ai_key

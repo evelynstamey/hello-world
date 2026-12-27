@@ -53,5 +53,7 @@ With these in place, 2 GiB is not enough if Linux still stops a process because 
 | Database | 512 MiB | 76 MiB |
 | Publisher | 512 MiB | 75 MiB, without the upload to Cloudflare |
 | Page (laptop only) | 64 MiB | 16 MiB |
+| AI Gateway, added on 27 December 2026 | 256 MiB | 49 MiB, without any AI call |
+| The step that makes the AI Gateway's database | 128 MiB | Not measured: it runs for a moment |
 
 The limits add up to more than the server has. They stop one part that runs away, and do not reserve memory.

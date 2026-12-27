@@ -1,13 +1,15 @@
 """Everything goes through the Publisher's interface.
 
-Postgres is real. The Suppliers and QA are fakes.
+Postgres is real. The Suppliers, QA and the AI Gateway are fakes.
 """
 
 import json
+import time
 from collections import deque
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
@@ -21,6 +23,7 @@ from contract import Verdict
 from publisher import Publisher
 from publisher.fulfilment import Fulfilment
 from publisher.ledger import Ledger
+from publisher.orders import Cost
 from publisher.orders import SupplierFailed
 from publisher.site import Folder
 from publisher.site import Site
@@ -73,6 +76,21 @@ def fake_qa(character: str, delivery: object) -> Verdict:
     return Verdict(approved=True)
 
 
+@dataclass
+class FakeGateway:
+    """Every Order Attempt costs `spent`."""
+
+    spent: str = "0.0006"
+    down: bool = False
+    asked: list[str] = field(default_factory=list)  # every ID, failures included
+
+    def __call__(self, attempt_id: str) -> Cost:
+        self.asked.append(attempt_id)
+        if self.down:
+            raise ConnectionError("The AI Gateway is out")
+        return Cost(1, 30, 0, 0, 20, Decimal(self.spent))
+
+
 class Corporation:
     def __init__(self, database_url, directory, qa=fake_qa, home=None):
         # Two Positions, "H" and "i". A fresh name for each test keeps the Orders apart.
@@ -81,6 +99,8 @@ class Corporation:
         self.home = home or Folder(directory)
         self.suppliers = {character: FakeSupplier(character) for character in "Hi"}
         self.age_limit = timedelta(days=1)
+        self.gateway = FakeGateway()
+        self.settling_time = timedelta(hours=1)
         self.connections = []
         self.restart()
 
@@ -92,12 +112,13 @@ class Corporation:
         self.connections.append(connection)
         checkpointer = PostgresSaver(connection)
         checkpointer.setup()
-        self.ledger = Ledger(connection, self.greeting)
+        self.ledger = Ledger(connection, self.greeting, self.settling_time)
         self.publisher = Publisher(
             self.greeting,
             self.ledger,
             Fulfilment(self.suppliers, lambda *a: self.qa(*a), 3, checkpointer),
             Site(self.home, self.greeting),
+            lambda attempt_id: self.gateway(attempt_id),
             self.age_limit,
         )
 
@@ -113,6 +134,15 @@ class Corporation:
             (self.greeting,),
         )
         return [row["attempts"] for row in rows]
+
+    def costs(self):
+        """What the Ledger keeps about the cost of each Order Attempt, by its ID."""
+        rows = self.connections[-1].execute(
+            "SELECT order_attempt_id, cost_usd FROM order_attempt_costs "
+            "JOIN orders ON orders.id = order_id WHERE greeting = %s",
+            (self.greeting,),
+        )
+        return {row["order_attempt_id"]: row["cost_usd"] for row in rows}
 
     def work_until_settled(self):
         for _ in range(20):
@@ -421,3 +451,58 @@ def test_an_outage_at_the_site_is_not_hammered(unreliable):
     for _ in range(5):
         unreliable.publisher.work()
     assert unreliable.home.tries == before
+
+
+def test_the_cost_of_each_order_attempt_is_saved_with_it(corporation):
+    supplier = corporation.suppliers["H"]
+    supplier.answers.append(supplier.letter("bad"))
+    corporation.publisher.submit()
+    corporation.work_until_settled()
+    started = supplier.started + corporation.suppliers["i"].started
+    assert corporation.costs() == dict.fromkeys(started, Decimal("0.0006"))
+    corporation.publisher.work()
+    assert sorted(corporation.gateway.asked) == sorted(started)  # each asked once
+
+
+def test_an_ended_order_attempt_is_priced_while_its_order_is_open(corporation):
+    supplier = corporation.suppliers["H"]
+    supplier.answers.append(supplier.letter("bad"))
+    supplier.held.add(1)  # the second Order Attempt never ends
+    corporation.publisher.submit([0])
+    for _ in range(3):
+        assert corporation.publisher.work() == 1
+    assert corporation.gateway.asked == supplier.started[:1]
+
+
+def test_an_outage_at_the_ai_gateway_loses_and_blocks_nothing(corporation):
+    corporation.gateway.down = True
+    corporation.publisher.submit()
+    corporation.publisher.work_until_done(pause=0)
+    assert corporation.page()
+    assert len(corporation.gateway.asked) == 1  # it is not hammered
+    assert list(corporation.costs().values()) == [None, None]
+
+    corporation.gateway.down = False
+    corporation.restart()
+    corporation.publisher.work()
+    assert list(corporation.costs().values()) == [Decimal("0.0006")] * 2
+
+
+def test_the_cost_of_a_failed_order_attempt_is_asked_again_later(corporation):
+    """Its Supplier may still have had an AI call in flight."""
+    corporation.settling_time = timedelta(seconds=1)
+    corporation.restart()
+    supplier = corporation.suppliers["H"]
+    supplier.answers.append(SupplierFailed("on strike"))
+    corporation.publisher.submit([0])
+    corporation.gateway.spent = "0"
+    corporation.work_until_settled()
+    failed, approved = supplier.started
+    assert corporation.costs() == {failed: 0, approved: 0}
+
+    time.sleep(1.1)
+    corporation.gateway.spent = "0.0002"
+    corporation.publisher.work()
+    corporation.publisher.work()
+    assert corporation.costs() == {failed: Decimal("0.0002"), approved: 0}
+    assert corporation.gateway.asked.count(failed) == 2

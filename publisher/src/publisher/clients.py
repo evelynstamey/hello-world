@@ -1,13 +1,15 @@
-"""Reaches the Suppliers and QA over HTTP."""
+"""Reaches the Suppliers, QA and the AI Gateway over HTTP."""
 
 from dataclasses import dataclass
 from dataclasses import field
+from decimal import Decimal
 
 import httpx
 
 from contract import InspectionRequest
 from contract import OrderAttemptRequest
 from contract import Verdict
+from publisher.orders import Cost
 from publisher.orders import SupplierFailed
 
 
@@ -60,3 +62,25 @@ class HttpQA:
             f"{self.url}/inspections", json=request.model_dump()
         )
         return Verdict.model_validate(response.raise_for_status().json())
+
+
+@dataclass(frozen=True)
+class HttpGateway:
+    url: str
+    gateway_key: str = field(repr=False)
+    client: httpx.Client = field(default_factory=lambda: httpx.Client(timeout=10))
+
+    def __call__(self, attempt_id: str) -> Cost:
+        response = self.client.get(
+            f"{self.url}/order-attempts/{attempt_id}/cost",
+            headers={"Authorization": f"Bearer {self.gateway_key}"},
+        )
+        answer = response.raise_for_status().json()
+        return Cost(
+            ai_calls=int(answer["ai_calls"]),
+            input_tokens=int(answer["input_tokens"]),
+            cache_write_tokens=int(answer["cache_write_tokens"]),
+            cache_read_tokens=int(answer["cache_read_tokens"]),
+            output_tokens=int(answer["output_tokens"]),
+            cost_usd=Decimal(answer["cost_usd"]),
+        )

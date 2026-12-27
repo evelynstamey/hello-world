@@ -14,6 +14,9 @@ require_merged_code
 
 # Read every secret before changing anything on the server.
 database_password=$(read_secret database_password)
+gateway_database_password=$(read_secret gateway_database_password)
+gateway_key_publisher=$(read_secret gateway_key_publisher)
+ai_key=$(read_secret ai_key) # the production AI key
 cloudflare_account_id=$(read_secret cloudflare_account_id)
 cloudflare_api_token=$(read_secret cloudflare_api_token)
 
@@ -35,6 +38,9 @@ send_secret() {
 echo "Sending the secrets"
 ssh "$server" "mkdir -p $secrets && chmod 700 $secrets"
 send_secret database_password "$database_password"
+send_secret gateway_database_password "$gateway_database_password"
+send_secret gateway_key_publisher "$gateway_key_publisher"
+send_secret ai_key "$ai_key"
 send_secret cloudflare_account_id "$cloudflare_account_id"
 send_secret cloudflare_api_token "$cloudflare_api_token"
 
@@ -47,9 +53,11 @@ git archive HEAD | ssh "$server" \
 echo "Building and starting"
 compose="docker compose -f compose.yaml -f compose.production.yaml"
 # A Publisher that is still working runs the old code, so it is stopped. The timer's next `work`
-# resumes its Orders.
+# resumes its Orders. The AI Gateway reads its keys only when it starts, and Compose would not
+# replace its container for a new key alone, so it is removed first.
 ssh "$server" "cd hello-world && $compose --profile publisher build --quiet &&
   $compose --profile publisher kill publisher &&
+  $compose rm --stop --force gateway &&
   $compose up --detach --wait --remove-orphans"
 
 echo "Starting the daily schedule"

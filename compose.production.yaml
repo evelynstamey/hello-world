@@ -21,6 +21,10 @@ services:
 
   database:
     restart: always
+  gateway:
+    restart: always
+    environment:
+      DAILY_LIMIT: "0.03"
   qa:
     restart: always
   supplier-h:
@@ -49,3 +53,10 @@ secrets:
     file: ../hello-world-secrets/cloudflare_account_id
   cloudflare_api_token:
     file: ../hello-world-secrets/cloudflare_api_token
+  gateway_database_password:
+    file: ../hello-world-secrets/gateway_database_password
+  gateway_key_publisher:
+    file: ../hello-world-secrets/gateway_key_publisher
+  # The production AI key.
+  ai_key:
+    file: ../hello-world-secrets/ai_key

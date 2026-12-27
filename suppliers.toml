@@ -6,6 +6,7 @@ order_attempts = 3
 # In seconds, like every limit here. One day always includes a night, which "d" needs.
 order_age_limit = 86400
 qa = "http://qa:8000"
+gateway = "http://gateway:8000"
 
 [seats.H]
 supplier = "stand-in"

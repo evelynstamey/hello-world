@@ -18,6 +18,12 @@ A caller sends its Gateway key where the Anthropic SDK puts an AI key: `Authoriz
 - An unknown Order Attempt ID costs nothing: `ai_calls` is 0. So does one from a Supplier that uses no AI.
 - A call is recorded when Anthropic answers it. When an Order Attempt runs out of time, a call of its Supplier may still be in flight, and its cost is then recorded after the Publisher asked.
 
+## When the Publisher asks
+
+- It asks what each Order Attempt cost once it has ended, and saves the answer in its own database, in `order_attempt_costs`.
+- A failed Order Attempt is asked about again an hour later, to catch a call that was in flight. A call recorded after that is missing from the Publisher's figure, but not from the AI Gateway's.
+- While the AI Gateway cannot answer, the Publisher carries on with its Orders and asks again each time it works. No cost is lost, because the AI Gateway has the record.
+
 ## AI calls
 
 Point the SDK at the AI Gateway, with the Gateway key as its `api_key`:
@@ -54,6 +60,24 @@ with status 429 and the header `x-should-retry: false`.
 | 502, 504 | Anthropic could not be reached, did not answer in time, or refused the AI key |
 
 Anthropic's other errors, such as a rate limit or an overload, reach the caller as they are. Running out of prepaid credits is one of them: it is not a spent limit.
+
+## Who has a Gateway key
+
+Only the Publisher, so far, because it asks what Order Attempts cost. QA and a Supplier Seat get one when they start to use AI. To give a caller one:
+
+1. Add the secret in `mise.toml`, `compose.yaml`, `compose.production.yaml` and `scripts/deploy`, and its Keychain entry in [production.md](production.md#the-laptop-needs).
+2. Give the AI Gateway `GATEWAY_KEY_<caller>_FILE` in `compose.yaml`.
+3. Give the caller the same secret, and for a Supplier Seat add the AI Gateway to its network.
+
+## The development AI key
+
+`mise run setup` and `mise run up` put a placeholder in `secrets/ai_key`, so the Greeting publishes with no AI. AI calls then fail with status 502. To allow them, copy the key of the development workspace from the Claude Console, then run this in the repo's folder:
+
+```sh
+(umask 077; pbpaste | tr -d '[:space:]' >secrets/ai_key) && pbcopy </dev/null
+```
+
+It saves what you copied, then empties the clipboard. Then run `mise run down` and `mise run up`. Each checkout has its own `secrets/`, so a new worktree starts with the placeholder.
 
 ## Settings
 
