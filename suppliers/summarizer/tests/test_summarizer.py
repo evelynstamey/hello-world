@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 import pytest
 import summarizer
+from fastapi.testclient import TestClient
 
 
 class Answers:
@@ -77,3 +78,26 @@ def test_refuses_a_missing_page(monkeypatch, extract):
     serve(monkeypatch, {"query": {"pages": [{"extract": extract}]}})
     with pytest.raises(ValueError):
         summarizer.read_page("http://wikipedia/page")
+
+
+def test_gives_each_letter_the_next_cover_color(monkeypatch, tmp_path):
+    key = tmp_path / "key"
+    key.write_text("key")
+    monkeypatch.setenv("CHARACTER", "l")
+    monkeypatch.setenv("WIKIPEDIA_URL", "http://wikipedia/page")
+    monkeypatch.setenv("GATEWAY_URL", "http://gateway")
+    monkeypatch.setenv("GATEWAY_KEY_FILE", str(key))
+    monkeypatch.setattr(summarizer, "read_page", lambda _: "page")
+    monkeypatch.setattr(summarizer, "summarize", lambda *_: "l")
+    client = TestClient(summarizer.create_app())
+
+    def order(attempt_id):
+        client.post("/order-attempts", json={"id": attempt_id})
+        while True:
+            result = client.get(f"/order-attempts/{attempt_id}").json()
+            if result["state"] != "working":
+                return result["delivery"]["drawing"]
+
+    drawings = [order(str(number)) for number in range(len(summarizer.COVERS) + 1)]
+    assert len(set(drawings)) == len(summarizer.COVERS)
+    assert drawings[-1] == drawings[0]
