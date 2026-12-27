@@ -231,6 +231,30 @@ The page cannot be deployed until there is a Greeting for it to show.
 
 4. Run `mise run deploy-page`.
 
+## Adding the AI Gateway to a running server
+
+Do this once, for the first deployment that includes the AI Gateway. The server needs no changes by hand: the deployment makes the AI Gateway's database, and keeps the Orders and Letters.
+
+1. Merge the code. Only merged code can be deployed.
+2. In the Claude Console, check everything under [Anthropic needs](#anthropic-needs).
+3. On the laptop, add three of the [Keychain entries](#the-laptop-needs): `gateway_database_password`, `gateway_key_publisher` and `ai_key`. For each of the first two, run `openssl rand -hex 32 | pbcopy` and paste at the prompt. For `ai_key`, paste the **production** AI key, not the development one.
+4. Check that the Keychain has all three. This prints no secrets:
+
+   ```sh
+   for name in gateway_database_password gateway_key_publisher ai_key; do security find-generic-password -s hello-world -a "$name" >/dev/null && echo "$name is there"; done
+   ```
+
+5. Run `mise run deploy`.
+6. On the server, from the `hello-world` folder, check the containers:
+
+   ```sh
+   docker compose -f compose.yaml -f compose.production.yaml ps -a gateway gateway-database
+   ```
+
+   `gateway` is healthy, and `gateway-database` has exited with code 0. This does not show that the AI key works, because nothing on the server makes an AI call yet.
+
+7. Measure the server's memory again with `free -h` and `docker stats --no-stream`, and add the result to [ADR 0014](adr/0014-stay-on-2-gib-until-measured.md#measurements).
+
 ## The check of the live site
 
 There is no staging environment, so `deploy` and `deploy-page` each end by opening `https://helloworldcorp.pages.dev` in Chrome on the laptop. The check passes when every drawing of the Published Greeting loads and a Letter opens its Provenance Record. After `deploy-page`, the page must also be the build that was just uploaded.
