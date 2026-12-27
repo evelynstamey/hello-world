@@ -45,13 +45,13 @@ testpaths = [
     "gateway/tests",
     "qa/tests",
     "publisher/tests",
-    "suppliers/hat/tests",
-    "suppliers/summarizer/tests",
+    "suppliers/*/tests",
     "tests",
 ]
 
 [tool.coverage.run]
-source_pkgs = ["contract", "gateway", "hat", "publisher", "qa", "stand_in", "summarizer"]
+source_pkgs = ["contract", "gateway", "publisher", "qa"]
+source = ["suppliers/*/src"] # every Supplier
 patch = ["subprocess"] # the end-to-end tests run each server in its own process
 sigterm = true
 # No single process runs every part.
@@ -78,19 +78,41 @@ venvPath = "."
 venv = ".venv"
 
 [tool.importlinter]
-root_packages = ["contract", "gateway", "hat", "publisher", "qa", "stand_in", "summarizer"]
+root_packages = [
+    "contract",
+    "gateway",
+    "hat",
+    "publisher",
+    "qa",
+    "stand_in",
+    "summarizer",
+]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "The AI Gateway, Publisher, QA and Suppliers share only the Contract"
 type = "independence"
-modules = ["gateway", "hat", "publisher", "qa", "stand_in", "summarizer"]
+modules = [
+    "gateway",
+    "hat",
+    "publisher",
+    "qa",
+    "stand_in",
+    "summarizer",
+]
 
 [[tool.importlinter.contracts]]
 name = "The Contract imports no AI Gateway, Publisher, QA or Supplier code"
 type = "forbidden"
 source_modules = ["contract"]
-forbidden_modules = ["gateway", "hat", "publisher", "qa", "stand_in", "summarizer"]
+forbidden_modules = [
+    "gateway",
+    "hat",
+    "publisher",
+    "qa",
+    "stand_in",
+    "summarizer",
+]
 
 [[tool.importlinter.contracts]]
 name = "Publisher layers point inward"

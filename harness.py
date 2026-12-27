@@ -22,14 +22,6 @@ import httpx
 
 ROOT = Path(__file__).parent
 LOGS = ROOT / ".dev"
-# How to start each Supplier. A new one adds its line here.
-SUPPLIERS = {
-    "hat": "hat:create_app",
-    "stand-in": "stand_in:create_app",
-    "summarizer": "summarizer:create_app",
-}
-# The callers that the tests give a Gateway key.
-CALLERS = ("publisher", "l", "W")
 
 
 @contextmanager
@@ -50,8 +42,13 @@ def postgres(data: Path, port: int) -> Iterator[str]:
 
 
 def gateway_keys(secrets: Path) -> dict[str, Path]:
-    """Made-up Gateway keys in `secrets`, one file for each caller."""
-    keys = {caller: secrets / f"gateway_key_{caller.lower()}" for caller in CALLERS}
+    """Made-up Gateway keys in `secrets`, one file for each caller.
+
+    The callers are the Publisher and each Supplier Seat that has no Stand-in.
+    """
+    seats = tomllib.loads((ROOT / "suppliers.toml").read_text())["seats"]
+    real = [c for c, seat in seats.items() if seat["supplier"] != "stand-in"]
+    keys = {c: secrets / f"gateway_key_{c.lower()}" for c in ["publisher", *real]}
     for caller, path in keys.items():
         path.write_text(f"made-up-{caller}")
     return keys
@@ -74,7 +71,8 @@ def servers(
             env["GATEWAY_URL"] = settings["gateway"]
             env["GATEWAY_KEY_FILE"] = str(keys[character])
             env["WIKIPEDIA_URL"] = wikipedia_url
-        app = SUPPLIERS[seat["supplier"]]
+        # A Supplier named `a-b` is the package `a_b`, with a `create_app` factory.
+        app = f"{seat['supplier'].replace('-', '_')}:create_app"
         running[seat["url"]] = _serve(seat["url"], app, **env)
     with ExitStack() as stack:
         for server in running.values():

@@ -1,5 +1,13 @@
-"""Real processes, real Postgres, real HTTP, real browser."""
+"""Real processes, real Postgres, real HTTP, real browser.
 
+A Supplier that uses AI has a `tests/fake_ai.py` in its folder, which holds:
+
+- `answer(request) -> str | None`: what the fake Anthropic says to `request`, the body of a
+  Messages API call, or None if another Supplier made it.
+- `AI_CALLS_PER_LETTER`: how many AI calls one Letter takes with those answers.
+"""
+
+import importlib.util
 import json
 import os
 import shutil
@@ -72,14 +80,33 @@ def config(tmp_path_factory, free_port, keys):
             yield path
 
 
+# The real suppliers.toml.
+SETTINGS = tomllib.loads((harness.ROOT / "suppliers.toml").read_text())
+REAL_SEATS = [c for c, s in SETTINGS["seats"].items() if s["supplier"] != "stand-in"]
+
+
+def load(path):
+    name = f"fake_ai_of_{path.parents[1].name}"
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# By the Supplier's name, as in suppliers.toml.
+FAKE_AIS = {
+    path.parents[1].name: load(path)
+    for path in sorted(harness.ROOT.glob("suppliers/*/tests/fake_ai.py"))
+}
+
+
 def fake_answer(request) -> str:
     """What the fake Anthropic says to `request`."""
-    if "Wikipedia" in request.get("system", ""):
-        # The first letter of the page, which shows that the page reached the AI call.
-        return request["messages"][0]["content"][0]
-    if request["messages"][-1]["content"].startswith("Is this the letter"):
-        return "yes"  # so that the hat takes its first draw
-    return "L"
+    answers = [fake.answer(request) for fake in FAKE_AIS.values()]
+    answers = [answer for answer in answers if answer is not None]
+    assert len(answers) <= 1, f"More than one Supplier claims {request}"
+    return answers[0] if answers else "L"  # for the test that makes its own AI call
 
 
 class FakeAnthropic(BaseHTTPRequestHandler):
@@ -115,12 +142,15 @@ def test_the_publisher_saves_what_each_order_attempt_cost(site, database_url):
         rows = connection.execute(
             "SELECT ai_calls, cost_usd FROM order_attempt_costs ORDER BY ai_calls"
         ).fetchall()
-    # The Stand-ins use no AI. Each of the three "l" Letters took one AI call, and so did the
-    # hat's, whose fake judge says yes at once.
-    assert rows == [(0, 0)] * 6 + [(1, Decimal("0.00015"))] * 4
+    calls = []
+    for character in SETTINGS["greeting"].replace(" ", ""):
+        fake = FAKE_AIS.get(SETTINGS["seats"][character]["supplier"])
+        calls.append(fake.AI_CALLS_PER_LETTER if fake else 0)
+    # Every fake AI call uses the same tokens, so costs the same.
+    assert rows == [(n, n * Decimal("0.00015")) for n in sorted(calls)]
 
 
-@pytest.mark.parametrize("seat", ["l", "W"])
+@pytest.mark.parametrize("seat", REAL_SEATS)
 def test_the_publisher_reads_the_cost_of_ai_calls_from_the_gateway(gateway, keys, seat):
     attempt = f"one-attempt-{seat}"
     client = anthropic.Anthropic(base_url=gateway, api_key=keys[seat].read_text())

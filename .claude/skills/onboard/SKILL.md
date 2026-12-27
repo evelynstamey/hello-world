@@ -66,7 +66,7 @@ Give one assignment for each part, in this order. The examples fit the code as i
 | Page | Follow data from the Publisher to the Visitor | Show the number of failed Order Attempts in the Provenance Record. |
 | Boundaries | Use the checks to find a design error | Import `qa` in the Publisher. Predict which check fails, run it, explain the rule, then undo the change. |
 | Deploy | Run and operate the whole Corporation | Run `mise run up`. Submit and complete an Order for one Position, and find the new Letter on the page. Stop the database, and explain why the page still works. |
-| Final | Join all the parts without help | Build a new Supplier for one Character in its own folder under `suppliers/`. Fill its Supplier Seat with it, with no change to the Publisher. `harness.py` starts only Stand-ins, so the developer must extend it too. |
+| Final | Join all the parts without help | Build a new Supplier for one Character in its own folder under `suppliers/`. Fill its Supplier Seat with it, with no change to the Publisher. |
 
 For each assignment, give:
 
