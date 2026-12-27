@@ -47,12 +47,17 @@ def config(tmp_path_factory, free_port, keys):
 
 
 class FakeAnthropic(BaseHTTPRequestHandler):
-    """Gives every AI call the same answer, so that no test spends money."""
+    """Says yes when asked whether something is a letter, and otherwise "L".
+
+    So that no test spends money, and the hat takes its first draw.
+    """
 
     def do_POST(self):
-        self.rfile.read(int(self.headers["content-length"]))
+        request = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        question = request["messages"][-1]["content"]
         usage = {"input_tokens": 1000, "output_tokens": 100}
-        content = [{"type": "text", "text": "L"}]
+        text = "yes" if question.startswith("Is this the letter") else "L"
+        content = [{"type": "text", "text": text}]
         answer = json.dumps(
             {"type": "message", "content": content, "usage": usage}
         ).encode()
@@ -86,9 +91,10 @@ def site(config, database_url, gateway, keys):
 def test_the_publisher_saves_what_each_order_attempt_cost(site, database_url):
     with psycopg.connect(database_url) as connection:
         rows = connection.execute(
-            "SELECT ai_calls, cost_usd FROM order_attempt_costs"
+            "SELECT ai_calls, cost_usd FROM order_attempt_costs ORDER BY ai_calls"
         ).fetchall()
-    assert rows == [(0, 0)] * 10  # the Stand-ins use no AI
+    # The Stand-ins use no AI. The hat made one call, to a fake that says yes at once.
+    assert rows == [(0, 0)] * 9 + [(1, Decimal("0.00015"))]
 
 
 @pytest.mark.parametrize("seat", ["l", "W"])
@@ -170,7 +176,7 @@ def test_a_visitor_opens_a_provenance_record(page_url):
         page.get_by_role("button", name="How the W was made").click()
         record = page.get_by_role("dialog", name="Provenance Record")
         expect(record).to_contain_text("Provenance Record: W")
-        expect(record).to_contain_text("Supplierstand-in")
+        expect(record).to_contain_text("Supplierhat")
         record.get_by_role("button", name="Close").click()
         expect(record).to_be_hidden()
         browser.close()
@@ -249,7 +255,7 @@ def test_the_live_site_check_fails_on_an_older_page(built_for_production, tmp_pa
     assert "not the build that was uploaded" in result.stderr
 
 
-def test_suppliers_honor_the_contract(config):
+def test_suppliers_honor_the_contract(config, gateway):
     runs = {
         character: subprocess.Popen(
             [sys.executable, "-m", "pytest", "-q", "contract-tests"]

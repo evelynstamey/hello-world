@@ -1,0 +1,9 @@
+{
+  "repeats": 25,
+  "letters": [
+    { "letter": "W", "is_w": true },
+    { "letter": "w", "is_w": true },
+    { "letter": "VV", "is_w": false },
+    { "letter": "ω", "is_w": false }
+  ]
+}

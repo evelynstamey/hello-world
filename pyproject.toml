@@ -2,7 +2,7 @@
 name = "hello-world-corporation"
 version = "0.1.0"
 requires-python = "==3.13.*"
-dependencies = ["contract[serve]", "gateway", "publisher", "qa", "stand-in"]
+dependencies = ["contract[serve]", "gateway", "hat", "publisher", "qa", "stand-in"]
 
 [dependency-groups]
 dev = [
@@ -26,15 +26,16 @@ members = ["contract", "gateway", "publisher", "qa", "suppliers/*"]
 [tool.uv.sources]
 contract = { workspace = true }
 gateway = { workspace = true }
+hat = { workspace = true }
 publisher = { workspace = true }
 qa = { workspace = true }
 stand-in = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["gateway/tests", "qa/tests", "publisher/tests", "tests"]
+testpaths = ["gateway/tests", "qa/tests", "publisher/tests", "suppliers/hat/tests", "tests"]
 
 [tool.coverage.run]
-source_pkgs = ["contract", "gateway", "publisher", "qa", "stand_in"]
+source_pkgs = ["contract", "gateway", "hat", "publisher", "qa", "stand_in"]
 patch = ["subprocess"] # the end-to-end tests run each server in its own process
 sigterm = true
 # No single process runs every part.
@@ -61,19 +62,19 @@ venvPath = "."
 venv = ".venv"
 
 [tool.importlinter]
-root_packages = ["contract", "gateway", "publisher", "qa", "stand_in"]
+root_packages = ["contract", "gateway", "hat", "publisher", "qa", "stand_in"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "The AI Gateway, Publisher, QA and Suppliers share only the Contract"
 type = "independence"
-modules = ["gateway", "publisher", "qa", "stand_in"]
+modules = ["gateway", "hat", "publisher", "qa", "stand_in"]
 
 [[tool.importlinter.contracts]]
 name = "The Contract imports no AI Gateway, Publisher, QA or Supplier code"
 type = "forbidden"
 source_modules = ["contract"]
-forbidden_modules = ["gateway", "publisher", "qa", "stand_in"]
+forbidden_modules = ["gateway", "hat", "publisher", "qa", "stand_in"]
 
 [[tool.importlinter.contracts]]
 name = "Publisher layers point inward"

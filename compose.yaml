@@ -6,7 +6,8 @@
 #
 # The AI Gateway joins the database's network, where the Publisher also reaches it, and one with
 # a route to the internet. It also joins the network of each Supplier Seat that uses AI
-# (ADR 0016). Those for "l" and "W" are ready, though their Stand-ins use none.
+# (ADR 0016). The Supplier Seat for "W" uses it, and the one for "l" is ready, though its
+# Stand-in uses none.
 #
 # Each container has a memory limit, so a part that uses too much is stopped instead of taking
 # memory from the others (ADR 0014). `memswap_limit` is memory and swap together.
@@ -184,9 +185,20 @@ services:
     networks: [seat-o]
 
   supplier-w:
-    <<: *stand-in
+    <<: *python-server
+    image: hello-world/hat
+    mem_limit: 256m
+    memswap_limit: 512m
+    build:
+      context: .
+      args:
+        PACKAGE: hat
+    command: uvicorn hat:create_app --factory --host 0.0.0.0 --log-level warning
     environment:
       CHARACTER: W
+      GATEWAY_URL: http://gateway:8000
+      GATEWAY_KEY_FILE: /run/secrets/gateway_key_w
+    secrets: [gateway_key_w]
     networks: [seat-w]
 
   supplier-r:

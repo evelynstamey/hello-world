@@ -23,7 +23,7 @@ import httpx
 ROOT = Path(__file__).parent
 LOGS = ROOT / ".dev"
 # How to start each Supplier. A new one adds its line here.
-SUPPLIERS = {"stand-in": "stand_in:create_app"}
+SUPPLIERS = {"hat": "hat:create_app", "stand-in": "stand_in:create_app"}
 # The callers that the tests give a Gateway key.
 CALLERS = ("publisher", "l", "W")
 

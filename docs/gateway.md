@@ -63,18 +63,18 @@ Anthropic's other errors, such as a rate limit or an overload, reach the caller 
 
 ## Who has a Gateway key
 
-The Publisher, because it asks what Order Attempts cost, and the Supplier Seats for l and W, ready for their Suppliers. The Stand-ins in those Supplier Seats are not given them. QA and each other Supplier Seat get one when they start to use AI. To give a caller one:
+The Publisher, because it asks what Order Attempts cost, and the Supplier Seats for l and W. The hat, which fills W's, is given its key. A Stand-in is not. QA and each other Supplier Seat get one when they start to use AI. To give a caller one:
 
 1. Add the secret in `mise.toml`, `compose.yaml`, `compose.production.yaml` and `scripts/deploy`, and its Keychain entry in [production.md](production.md#the-laptop-needs).
 2. Give the AI Gateway `GATEWAY_KEY_<caller>_FILE` in `compose.yaml`.
 3. For a Supplier Seat, add the AI Gateway to its network.
 4. Give the caller the same secret. A Supplier reads where the AI Gateway is from `GATEWAY_URL`, and the file with its Gateway key from `GATEWAY_KEY_FILE`.
 
-For the Supplier Seats for l and W, only step 4 is left.
+For the Supplier Seat for l, only step 4 is left.
 
 ## The development AI key
 
-`mise run setup` and `mise run up` put a placeholder in `secrets/ai_key`, so the Greeting publishes with no AI. AI calls then fail with status 502. To allow them, copy the key of the development workspace from the Claude Console, then run this in the repo's folder:
+`mise run setup` and `mise run up` put a placeholder in `secrets/ai_key`, so that everything starts. AI calls then fail with status 502, so no Supplier that uses AI can make a Letter, and a new database has no Published Greeting. To allow them, copy the key of the development workspace from the Claude Console, then run this in the repo's folder:
 
 ```sh
 (umask 077; pbpaste | tr -d '[:space:]' >secrets/ai_key) && pbcopy </dev/null
