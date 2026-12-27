@@ -40,10 +40,10 @@ flowchart LR
 | **Publisher** | Gets one Letter for each Order, sends it to QA and handles failures. When a Current Letter changes, publishes the Greeting as data for the page to display. Built with LangGraph. |
 | **Suppliers** | One service per Character, in plain Python, all meeting the same Contract. |
 | **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then checks that it is readable (from week 3). |
-| **AI Gateway** | The only part holding an AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. The server and the laptop each run one, with different keys ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)). |
+| **AI Gateway** | The only part holding an AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. It is our own service ([ADR 0016](adr/0016-write-our-own-ai-gateway.md)). The server and the laptop each run one, with different keys ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)). |
 | **Sandbox runner** | The only part allowed to start containers. It runs AI-written code and returns the output. |
 | **Page** | A static React site. Displays the Current Letters and their Provenance Records. It is deployed apart from everything else ([ADR 0013](adr/0013-deploy-the-page-apart-from-the-server.md)). |
-| **Database** | Postgres. Holds Orders, Order Attempts, QA verdicts, costs, Approved Letters, and which one is the Current Letter in each Position. Provenance Records are built from it. |
+| **Database** | Postgres. Holds Orders, Order Attempts, QA verdicts, costs, Approved Letters, and which one is the Current Letter in each Position. Provenance Records are built from it. The AI Gateway keeps its records of AI calls in a database of its own here, and the Publisher asks it for them. |
 
 ### The Contract
 
@@ -59,7 +59,7 @@ The Order Attempt ID does two jobs ([ADR 0009](adr/0009-publisher-makes-the-orde
 - **Cost:** the Supplier sends it to the AI Gateway with each AI call, so the cost of one Letter is known even when a Supplier has several Orders open.
 - **Duplicates:** a Supplier ignores a second request to start the same Order Attempt, so a Publisher that stops halfway can safely ask again.
 
-The other Procurement Stats are not part of the delivery. The AI Gateway records tokens and cost for each Order Attempt ID, and the Publisher counts Order Attempts.
+The other Procurement Stats are not part of the delivery. The AI Gateway records tokens and cost for each Order Attempt ID, the Publisher asks it for them when the Order Attempt ends, and the Publisher counts Order Attempts. A Letter's recorded cost is what its Supplier spent.
 
 **To swap a Supplier:** build a service that passes the Contract tests, then change which Supplier fills that Supplier Seat in a configuration file. The Publisher's code does not change.
 
@@ -97,7 +97,7 @@ A Bulk Order is one Order for each Position, and no Order waits for another ([AD
 2. Every Order Attempt has a time limit. Passing it counts as a failure, so a Supplier that never answers cannot hold an Order open forever.
 3. If QA cannot answer, the Order stays open and the Publisher asks again, because the Letter may be good. Every Order has an age limit of one day, counted from when it was submitted. Passing it fails the Order, so an outage cannot keep Orders open forever ([ADR 0010](adr/0010-open-orders-have-an-age-limit.md)).
 4. If the Supplier still fails, the Order fails and the Current Letter stays. A change of Supplier does not affect this rule.
-5. If production's share of the AI Budget is spent, all AI calls in production stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the calls resume.
+5. Each caller of the AI Gateway has a daily limit. When it is spent, the AI Gateway refuses that caller's calls, and the caller treats this as any other failure. If production's share of the AI Budget is spent, all AI calls in production stop. The Published Greeting stays up. Rules 1 to 3 decide what happens to each open Order, and the age limit stops them from piling up until the calls resume.
 
 ### Replacement Orders
 
@@ -123,7 +123,7 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 
 ### Security
 
-- Each Supplier has its own container, identity and spending limit, and cannot reach other Suppliers.
+- Each Supplier has its own container and cannot reach other Suppliers. Its Supplier Seat has a Gateway key and a daily spending limit, as QA and the Publisher do.
 - Suppliers never hold an AI key and cannot start containers.
 - Sandboxed code gets no internet, no credentials, a read-only filesystem, and limits on time, memory and processes. Its container is destroyed afterward.
 - QA checks each drawing and rejects an unsafe one, but never changes it. Drawings are displayed only as images or image textures, so they cannot run scripts on the page. The check must still allow harmless animation. All page effects are code we write ([ADR 0005](adr/0005-react-page-with-drawings-as-textures.md)).
@@ -134,6 +134,7 @@ In supply chain terms, rule 1 is **supersession**, rule 2 is **pegging**, and "d
 - **AI Budget: $30.** Two workspaces in the Claude Console divide it, each with its own key and a monthly limit that Anthropic enforces ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)):
   - **Production: $10.** Haiku 5.5 is the default, set per Supplier. At a generous 100 calls a day (3,000 tokens in and 1,000 out each), it costs about $2.40 a month. The rest covers any Supplier that needs a stronger model.
   - **Development: $20.** This includes evals.
+  - **Each caller, each day:** $0.03 in production and $1 in development ([ADR 0016](adr/0016-write-our-own-ai-gateway.md)).
 - **Hosting: $20.** One DigitalOcean Droplet at $12, plus tax, and Cloudflare Pages' free plan for the page.
 - **Backstop:** buy at most $30 of AI credits at a time, with automatic reload turned off. Both workspaces spend the same credits, so before running evals, check that the balance covers what both may still spend that month.
 
@@ -147,16 +148,16 @@ Prices and billing rules were checked in December 2026. Buy nothing until week 2
 DigitalOcean's spend alerts do not cap spending, and we found no account-wide limit. These limits do the work instead:
 
 - **Traffic:** the Droplet includes 2,000 GiB of outbound traffic a month, and more costs $0.01 per GiB. Limit the server's outbound speed to 5 Mbps before deploying any code. That is at most about 1,560 GiB a month, containers included. Someone with full control of the server could remove the limit, so it protects against bugs more than break-ins.
-- **Account access:** never put a DigitalOcean API key on the server, because a bug or a thief could use it to create more resources.
+- **Account access:** never put a DigitalOcean personal access token on the server, because a bug or a thief could use it to create more resources.
 - **Alert:** set one at $15, as a warning only.
 
-There is no automatic kill switch, because it would need that API key. The Owner has a manual one:
+There is no automatic kill switch, because it would need that personal access token. The Owner has a manual one:
 
 1. Power off the Droplet from DigitalOcean's website. This stops its traffic and all the code on it. Billing continues and the data is kept.
-2. If an AI key or the Cloudflare token might be stolen, disable that key in the Claude Console and revoke the token in Cloudflare. The server holds only the production key.
+2. If an AI key or the Cloudflare API token might be stolen, disable that key in the Claude Console and revoke the Cloudflare API token in Cloudflare. The server holds only the production key.
 3. Destroy the Droplet only to end its charges or because it can no longer be trusted. This deletes the database, including every Order and Letter, unless there is a copy elsewhere.
 
-The Published Greeting stays up throughout, but a thief with the Cloudflare token can change it until the token is revoked.
+The Published Greeting stays up throughout, but a thief with the Cloudflare API token can change it until that is revoked.
 
 ## How we prove it works
 

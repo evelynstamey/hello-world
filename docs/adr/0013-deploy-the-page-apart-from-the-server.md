@@ -12,7 +12,7 @@ This extends [ADR 0011](0011-host-the-page-on-cloudflare-pages.md) and [ADR 0012
 
 - **One project with two commands:** the laptop would have to download the live data and upload it again with each new page, and could overwrite a Letter published in between.
 - **Cloudflare R2 for the data:** made for storing files, but its free public address is rate limited and not meant for production. Any other address needs a domain.
-- **A second Cloudflare account for the data:** the only way we found to stop a token stolen from the server from changing the page. It is one more account to look after, and can be added later.
+- **A second Cloudflare account for the data:** the only way we found to stop a Cloudflare API token stolen from the server from changing the page. It is one more account to look after, and can be added later.
 
 ## Consequences
 
@@ -20,5 +20,5 @@ This extends [ADR 0011](0011-host-the-page-on-cloudflare-pages.md) and [ADR 0012
 - A change to that format reaches Visitors when the Publisher next publishes, not when the server is deployed.
 - Orders that are open during a deployment to the server wait until `work` next runs. A timer on the server must do that. Until it is built, the Owner does.
 - The page must be told the data's address when it is built. `scripts/deploy-page` holds it, and refuses to run without it or when no Greeting is published there.
-- The server's Cloudflare token can still change both projects, as ADR 0011 accepts.
+- The server's Cloudflare API token can still change both projects, as ADR 0011 accepts.
 - A Visitor who opens a drawing by itself is at the data's address. If QA ever missed a script in one, it could not act on the page.
