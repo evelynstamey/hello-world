@@ -19,7 +19,7 @@ url = "http://supplier-e:8000"
 time_limit = 60
 
 [seats.l]
-supplier = "stand-in"
+supplier = "summarizer"
 url = "http://supplier-l:8000"
 time_limit = 60
 

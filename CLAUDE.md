@@ -17,6 +17,7 @@ mise run check    # every commit hook, then import boundaries and types
 mise run test     # every test, with a real Postgres and Chrome
 mise run up       # publish the Greeting and show it at http://127.0.0.1:8080
 mise run down     # stop what `up` started, and keep the database
+mise run eval <name>  # run a Supplier's evals, which cost money; ask the Owner first
 mise run deploy   # put merged code on the server (docs/production.md); ask the Owner first
 mise run deploy-page   # upload the merged page to Cloudflare; ask the Owner first
 ```
@@ -26,7 +27,7 @@ mise run deploy-page   # upload the merged page to Cloudflare; ask the Owner fir
 - A push runs the types, import boundaries and every test. It needs a clean working tree with the pushed branch checked out.
 - A new worktree needs `mise trust`, which you must ask the Owner for, and then `mise run setup`. Until then, the hooks refuse to run.
 - In a worktree, run `scripts/git-hooks/mise-run check` and `scripts/git-hooks/mise-run test`. Plain `mise run` can check the main checkout's code instead, even after `mise trust`.
-- `up` needs Docker running. `test` uses no Docker, but needs Google Chrome, and Postgres 17's `initdb` and `postgres` on the PATH.
+- `up` needs Docker running, and the development AI key to make the "l" Letters (docs/gateway.md). `test` uses no Docker, but needs Google Chrome, and Postgres 17's `initdb` and `postgres` on the PATH.
 - No test covers `compose.yaml`, `compose.production.yaml`, the deploy scripts or the Dockerfiles. After changing them, run `mise run up` and open the page.
 - After changing `scripts/git-hooks/`, run `mise run setup` to install the change.
 - To test one Supplier against the Contract, start it, then run `uv run pytest contract-tests --supplier <url> --character <character>`.

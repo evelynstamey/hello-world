@@ -30,6 +30,31 @@ def keys(tmp_path_factory):
     return harness.gateway_keys(tmp_path_factory.mktemp("secrets"))
 
 
+class FakeWikipedia(BaseHTTPRequestHandler):
+    """Serves a page in the shape of Wikipedia's, so that no test reaches the real one."""
+
+    def do_GET(self):
+        page = {"extract": "L is the twelfth letter of the Latin alphabet."}
+        answer_json(self, {"query": {"pages": [page]}})
+
+
+def answer_json(handler, body):
+    content = json.dumps(body).encode()
+    handler.send_response(200)
+    handler.send_header("content-type", "application/json")
+    handler.send_header("content-length", str(len(content)))
+    handler.end_headers()
+    handler.wfile.write(content)
+
+
+@contextmanager
+def serving(handler):
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{server.server_port}"
+        server.shutdown()
+
+
 @pytest.fixture(scope="module")
 def config(tmp_path_factory, free_port, keys):
     """The real suppliers.toml, moved to free ports and a temporary site."""
@@ -42,37 +67,37 @@ def config(tmp_path_factory, free_port, keys):
     text = text.replace(settings["publish_to"], str(directory / "site"))
     path = directory / "suppliers.toml"
     path.write_text(text)
-    with harness.servers(path, keys):
-        yield path
+    with serving(FakeWikipedia) as wikipedia_url:
+        with harness.servers(path, keys, wikipedia_url):
+            yield path
+
+
+def fake_answer(request) -> str:
+    """What the fake Anthropic says to `request`."""
+    if "Wikipedia" in request.get("system", ""):
+        # The first letter of the page, which shows that the page reached the AI call.
+        return request["messages"][0]["content"][0]
+    return "L"
 
 
 class FakeAnthropic(BaseHTTPRequestHandler):
-    """Gives every AI call the same answer, so that no test spends money."""
+    """Answers every AI call without a model, so that no test spends money."""
 
     def do_POST(self):
-        self.rfile.read(int(self.headers["content-length"]))
+        request = json.loads(self.rfile.read(int(self.headers["content-length"])))
         usage = {"input_tokens": 1000, "output_tokens": 100}
-        content = [{"type": "text", "text": "L"}]
-        answer = json.dumps(
-            {"type": "message", "content": content, "usage": usage}
-        ).encode()
-        self.send_response(200)
-        self.send_header("content-type", "application/json")
-        self.send_header("content-length", str(len(answer)))
-        self.end_headers()
-        self.wfile.write(answer)
+        content = [{"type": "text", "text": fake_answer(request)}]
+        answer = {"type": "message", "content": content, "usage": usage}
+        answer_json(self, {**answer, "stop_reason": "end_turn"})
 
 
 @pytest.fixture(scope="module")
 def gateway(config, database_url, keys):
     """The AI Gateway, sending its AI calls to the fake Anthropic."""
     url = tomllib.loads(config.read_text())["gateway"]
-    with ThreadingHTTPServer(("127.0.0.1", 0), FakeAnthropic) as anthropic:
-        threading.Thread(target=anthropic.serve_forever, daemon=True).start()
-        anthropic_url = f"http://127.0.0.1:{anthropic.server_port}"
+    with serving(FakeAnthropic) as anthropic_url:
         with harness.gateway(url, database_url, keys, anthropic_url):
             yield url
-        anthropic.shutdown()
 
 
 @pytest.fixture(scope="module")
@@ -88,7 +113,8 @@ def test_the_publisher_saves_what_each_order_attempt_cost(site, database_url):
         rows = connection.execute(
             "SELECT ai_calls, cost_usd FROM order_attempt_costs"
         ).fetchall()
-    assert rows == [(0, 0)] * 10  # the Stand-ins use no AI
+    # The Stand-ins use no AI. Each of the three "l" Letters took one AI call.
+    assert sorted(rows) == [(0, 0)] * 7 + [(1, Decimal("0.00015"))] * 3
 
 
 @pytest.mark.parametrize("seat", ["l", "W"])
@@ -249,7 +275,7 @@ def test_the_live_site_check_fails_on_an_older_page(built_for_production, tmp_pa
     assert "not the build that was uploaded" in result.stderr
 
 
-def test_suppliers_honor_the_contract(config):
+def test_suppliers_honor_the_contract(config, gateway):
     runs = {
         character: subprocess.Popen(
             [sys.executable, "-m", "pytest", "-q", "contract-tests"]

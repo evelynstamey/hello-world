@@ -1,0 +1,8 @@
+#!/bin/sh
+# `mise run eval <name>`: runs the evals of one Supplier, by hand, because they cost money.
+set -eu
+if [ ! -f "suppliers/${1:-}/evals/run.sh" ]; then
+  echo "Usage: mise run eval <name>, such as summarizer" >&2
+  exit 2
+fi
+exec sh "suppliers/$1/evals/run.sh"

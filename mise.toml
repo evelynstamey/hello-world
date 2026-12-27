@@ -30,11 +30,17 @@ for name in database_password gateway_database_password gateway_key_publisher ga
     printf %s "$value" > "secrets/$name"
   fi
 done
-# So that `up` works with no AI. Put the development AI key in its place (docs/gateway.md).
+# So that everything starts with no AI. Put the development AI key in its place, or no Order for
+# "l" succeeds (docs/gateway.md).
 if [ ! -e secrets/ai_key ]; then
   printf no-development-AI-key > secrets/ai_key
 fi
 """
+
+[tasks.eval]
+description = "Run one Supplier's evals, which cost money (needs Docker and the development AI key)"
+depends = ["secrets"]
+run = "scripts/eval"
 
 [tasks.up]
 description = "Publish the Greeting and show it locally (needs Docker)"
@@ -67,7 +73,7 @@ run = "coverage combine --quiet .coverage-parts .coverage-end-to-end && coverage
 [tasks.test-parts]
 description = "Test the AI Gateway, Publisher and QA alone"
 env = { COVERAGE_FILE = ".coverage-parts" }
-run = "pytest -q --cov --cov-report= gateway/tests publisher/tests qa/tests"
+run = "pytest -q --cov --cov-report= gateway/tests publisher/tests qa/tests suppliers/summarizer/tests"
 
 [tasks.test-end-to-end]
 description = "Test every part and the page together"

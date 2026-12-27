@@ -6,7 +6,7 @@
 #
 # The AI Gateway joins the database's network, where the Publisher also reaches it, and one with
 # a route to the internet. It also joins the network of each Supplier Seat that uses AI
-# (ADR 0016). Those for "l" and "W" are ready, though their Stand-ins use none.
+# (ADR 0016). That for "W" is ready, though its Stand-in uses none.
 #
 # Each container has a memory limit, so a part that uses too much is stopped instead of taking
 # memory from the others (ADR 0014). `memswap_limit` is memory and swap together.
@@ -171,11 +171,43 @@ services:
       CHARACTER: e
     networks: [seat-e]
 
+  # Summarizes Wikipedia's page for "L". It is on an internal network, so it reaches only the
+  # AI Gateway and `wikipedia`.
   supplier-l:
-    <<: *stand-in
+    <<: *python-server
+    image: hello-world/summarizer
+    mem_limit: 256m
+    memswap_limit: 512m
+    build:
+      context: .
+      args:
+        PACKAGE: summarizer
+    command: uvicorn summarizer:create_app --factory --host 0.0.0.0 --log-level warning
     environment:
       CHARACTER: l
+      GATEWAY_URL: http://gateway:8000
+      GATEWAY_KEY_FILE: /run/secrets/gateway_key_l
+      WIKIPEDIA_URL: http://wikipedia:8080/page
+    secrets: [gateway_key_l]
     networks: [seat-l]
+
+  # Fetches the one Wikipedia page that the l Supplier may read, and nothing else.
+  wikipedia:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    mem_limit: 64m
+    memswap_limit: 128m
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/health"]
+      start_period: 30s
+      start_interval: 1s
+    configs:
+      - source: wikipedia
+        target: /etc/nginx/conf.d/default.conf
+    # It is on two networks, so it must pass no other traffic between them.
+    cap_drop: [ALL]
+    sysctls:
+      net.ipv4.ip_forward: "0"
+    networks: [seat-l, wikipedia-internet]
 
   supplier-o:
     <<: *stand-in
@@ -238,6 +270,8 @@ networks:
   page:
   # The AI Gateway's route to Anthropic, and nothing else joins it.
   gateway-internet:
+  # The route to Wikipedia, and only `wikipedia` joins it.
+  wikipedia-internet:
 
 volumes:
   database:
@@ -248,6 +282,8 @@ configs:
     file: suppliers.toml
   gateway-database:
     file: gateway/database.sql
+  wikipedia:
+    file: suppliers/summarizer/wikipedia.conf
 
 secrets:
   database_password:
