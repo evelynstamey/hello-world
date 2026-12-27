@@ -1,4 +1,4 @@
-"""Wires the Publisher together from ports.toml and runs it."""
+"""Wires the Publisher together from suppliers.toml and runs it."""
 
 import argparse
 import os
@@ -24,7 +24,7 @@ from publisher.site import Home
 from publisher.site import Site
 
 
-class Port(BaseModel):
+class SupplierSeat(BaseModel):
     supplier: str
     url: str
     time_limit: float
@@ -36,7 +36,7 @@ class Settings(BaseModel):
     order_attempts: int
     order_age_limit: float
     qa: str
-    ports: dict[str, Port]
+    seats: dict[str, SupplierSeat]
 
 
 def secret(name: str) -> str | None:
@@ -61,9 +61,11 @@ def build(
 ) -> Publisher:
     if (
         missing := {p.character for p in positions(settings.greeting)}
-        - settings.ports.keys()
+        - settings.seats.keys()
     ):
-        raise SystemExit(f"No Supplier fills these Ports: {', '.join(sorted(missing))}")
+        raise SystemExit(
+            f"These Supplier Seats have no Supplier: {', '.join(sorted(missing))}"
+        )
     connection = Connection[DictRow].connect(
         database_url,
         password=database_password,
@@ -73,8 +75,8 @@ def build(
     checkpointer = PostgresSaver(connection)
     checkpointer.setup()
     suppliers = {
-        character: HttpSupplier(port.supplier, port.url, port.time_limit)
-        for character, port in settings.ports.items()
+        character: HttpSupplier(seat.supplier, seat.url, seat.time_limit)
+        for character, seat in settings.seats.items()
     }
     return Publisher(
         settings.greeting,
@@ -89,7 +91,7 @@ def build(
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="publisher")
-    parser.add_argument("--config", type=Path, default="ports.toml")
+    parser.add_argument("--config", type=Path, default="suppliers.toml")
     commands = parser.add_subparsers(dest="command", required=True)
     order = commands.add_parser(
         "order", help="submit a Bulk Order, or Orders for some Positions"

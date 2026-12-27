@@ -4,7 +4,7 @@ Three things reach production, each in its own way ([ADR 0013](adr/0013-deploy-t
 
 | What | How | When |
 | --- | --- | --- |
-| The server's code: the Publisher, QA, the Suppliers and `ports.toml` | `mise run deploy` | After merging a change to any of them |
+| The server's code: the Publisher, QA, the Suppliers and `suppliers.toml` | `mise run deploy` | After merging a change to any of them |
 | The page | `mise run deploy-page` | After merging a change in `page/` |
 | The Greeting's data | The Publisher uploads it while it runs `work` | When a Current Letter changes |
 

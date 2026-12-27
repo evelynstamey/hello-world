@@ -1,4 +1,4 @@
-"""The plain default Supplier. One codebase, run once per Port with a different CHARACTER."""
+"""The plain default Supplier. One codebase, run once per Supplier Seat with a different CHARACTER."""
 
 import os
 from html import escape

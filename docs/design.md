@@ -23,7 +23,7 @@ The product is a joke and the engineering is not. Everyone knows the right answe
 flowchart LR
     T[Daily schedule] -->|Bulk Order| P[Publisher]
     O[Owner] -->|Replacement Order| P
-    P -->|Order Attempt| S[Suppliers, one per Port]
+    P -->|Order Attempt| S[Suppliers, one per Supplier Seat]
     S -->|Letter, evidence, time, Supplier Rounds| P
     P --> Q[QA]
     Q -->|approve or reject| P
@@ -61,11 +61,11 @@ The Order Attempt ID does two jobs ([ADR 0009](adr/0009-publisher-makes-the-orde
 
 The other Procurement Stats are not part of the delivery. The AI Gateway records tokens and cost for each Order Attempt ID, and the Publisher counts Order Attempts.
 
-**To swap a Supplier:** build a service that passes the Contract tests, then change which Supplier fills that Port in a configuration file. The Publisher's code does not change.
+**To swap a Supplier:** build a service that passes the Contract tests, then change which Supplier fills that Supplier Seat in a configuration file. The Publisher's code does not change.
 
 ### The Suppliers
 
-| Port | Method | Main risk | Safeguard |
+| Supplier Seat | Method | Main risk | Safeguard |
 |---|---|---|---|
 | **H** | An engineer agent writes code that draws an H | Unsafe code | Sandbox |
 | **e** | A statistician agent writes code to find the most common letter in a public-domain novel | Unsafe or wrong code | Sandbox, QA |
@@ -160,7 +160,7 @@ The Published Greeting stays up throughout, but a thief with the Cloudflare toke
 
 ## How we prove it works
 
-1. **Contract tests** every Supplier must pass before filling a Port.
+1. **Contract tests** every Supplier must pass before filling a Supplier Seat.
 2. **Judge tests:** about 50 labeled images of "o", "0" and circles, plus a labeled set for the hat, to measure how often the AI judges are wrong. These are the first of our **evals**, which score how often an AI is right. Every agent that makes a judgment gets a small one when it is built, including QA's readability check, "l" resisting malicious pages, and how often the pirate gives up "R". Evals are run by hand on the laptop, with the development key, when a prompt or model changes, because they cost money.
 3. **Sabotage drills:** crash a Supplier, plant a malicious Wikipedia page, exhaust production's share of the AI Budget. The Published Greeting must survive each one. When the calls resume, only Orders less than a day old may continue.
 4. **Goodbye World:** a second Greeting that reuses e, l, o, W, r and d and adds only G, b and y as Stand-ins. Success means no changes to the Publisher's code.
@@ -178,7 +178,7 @@ Based on 8-10 hours a week, or 48-60 hours in total. Every week ends with someth
 | **5** | **d** with MCP; **o** with its judge test set | A Letter survives an overnight wait; judge accuracy is measured |
 | **6** | Sabotage drills, Goodbye World, README and demo video; **r**, then one GPU effect on the page, if time allows | The project is ready to show to other people |
 
-**If time runs short,** cut in this order: the GPU effect, then **r**, then **e**, then **o**. Ports without a real Supplier keep Stand-ins. Do not cut the sandbox, the judge tests or **d**, because they are the heart of the project.
+**If time runs short,** cut in this order: the GPU effect, then **r**, then **e**, then **o**. Supplier Seats without a real Supplier keep Stand-ins. Do not cut the sandbox, the judge tests or **d**, because they are the heart of the project.
 
 Weeks 1, 2 and 5 are the tightest. If scaffolding runs long, finish the Provenance Records in week 2.
 
@@ -203,7 +203,7 @@ scripts/deploy        puts merged code and the secrets on the server
 scripts/deploy-page   builds the merged page and uploads it to Cloudflare
 scripts/schedule/     the server's timers for the daily schedule and `work`
 scripts/git-hooks/    the push checks, and guards that keep agents off main
-ports.toml            which Supplier fills each Port
+suppliers.toml        which Supplier fills each Supplier Seat
 compose.yaml          runs everything locally
 compose.production.yaml  what production changes
 Dockerfile            builds one image for each Python package
@@ -220,8 +220,8 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 - Docker Compose runs the Publisher, seven Stand-ins, QA, Postgres and the page. The Stand-ins share one codebase, and a setting tells each container its Character.
 - `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Published Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database.
 - The Publisher is a command, not a server, so its container runs only while there is work. If one is already working, a second stops at once and leaves its Orders to the first ([ADR 0007](adr/0007-few-deep-modules-with-enforced-layers.md)).
-- Each Port has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route.
-- `ports.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Port's network in `compose.yaml` and change its entry in `ports.toml`.
+- Each Supplier Seat has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route.
+- `suppliers.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Supplier Seat's network in `compose.yaml` and change its entry in `suppliers.toml`.
 - The tests do not use Docker. `harness.py` runs the same QA and Suppliers as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.
 - The Contract works over web requests, using FastAPI and Pydantic. The shared package is the source, and an OpenAPI specification is generated from it. Contract tests use only web requests, so a Supplier need not use our package.
 - The page uses React, TypeScript and Vite. In week 1 it shows plain images, with real text for screen readers.

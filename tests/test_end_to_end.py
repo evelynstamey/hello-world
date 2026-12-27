@@ -21,14 +21,14 @@ import harness
 
 @pytest.fixture(scope="module")
 def config(tmp_path_factory, free_port):
-    """The real ports.toml, moved to free ports and a temporary site."""
+    """The real suppliers.toml, moved to free ports and a temporary site."""
     directory = tmp_path_factory.mktemp("corporation")
-    text = (harness.ROOT / "ports.toml").read_text()
+    text = (harness.ROOT / "suppliers.toml").read_text()
     settings = tomllib.loads(text)
-    for url in [settings["qa"], *(port["url"] for port in settings["ports"].values())]:
+    for url in [settings["qa"], *(seat["url"] for seat in settings["seats"].values())]:
         text = text.replace(url, f"http://127.0.0.1:{free_port()}")
     text = text.replace(settings["publish_to"], str(directory / "site"))
-    path = directory / "ports.toml"
+    path = directory / "suppliers.toml"
     path.write_text(text)
     with harness.servers(path):
         yield path
@@ -188,9 +188,9 @@ def test_suppliers_honor_the_contract(config):
     runs = {
         character: subprocess.Popen(
             [sys.executable, "-m", "pytest", "-q", "contract-tests"]
-            + ["--supplier", port["url"], "--character", character],
+            + ["--supplier", seat["url"], "--character", character],
             cwd=harness.ROOT,
         )
-        for character, port in tomllib.loads(config.read_text())["ports"].items()
+        for character, seat in tomllib.loads(config.read_text())["seats"].items()
     }
     assert [character for character, run in runs.items() if run.wait() != 0] == []

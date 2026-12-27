@@ -1,8 +1,8 @@
 # Runs the Corporation locally. `mise run up` starts it and publishes the Greeting.
 #
 # The Publisher shares a separate network with each of the others, so they cannot reach each
-# other. The networks belong to Ports, not Suppliers: to swap a Supplier, run the new one on
-# its Port's network and change ports.toml. Nothing about the Publisher changes.
+# other. The networks belong to Supplier Seats, not Suppliers: to swap a Supplier, run the new one on
+# its Supplier Seat's network and change suppliers.toml. Nothing about the Publisher changes.
 #
 # Each container has a memory limit, so a part that uses too much is stopped instead of taking
 # memory from the others (ADR 0014). `memswap_limit` is memory and swap together.
@@ -40,26 +40,26 @@ services:
       context: .
       args:
         PACKAGE: publisher
-    entrypoint: [python, -m, publisher, --config, /ports.toml]
+    entrypoint: [python, -m, publisher, --config, /suppliers.toml]
     environment:
       DATABASE_URL: postgresql://postgres@database/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/database_password
     secrets: [database_password]
     configs:
-      - source: ports
-        target: /ports.toml
+      - source: suppliers
+        target: /suppliers.toml
     volumes:
       - site:/site
     networks:
       - database
       - qa
-      - port-h
-      - port-e
-      - port-l
-      - port-o
-      - port-w
-      - port-r
-      - port-d
+      - seat-h
+      - seat-e
+      - seat-l
+      - seat-o
+      - seat-w
+      - seat-r
+      - seat-d
     depends_on:
       database:
         condition: service_healthy
@@ -96,43 +96,43 @@ services:
     <<: *stand-in
     environment:
       CHARACTER: H
-    networks: [port-h]
+    networks: [seat-h]
 
   supplier-e:
     <<: *stand-in
     environment:
       CHARACTER: e
-    networks: [port-e]
+    networks: [seat-e]
 
   supplier-l:
     <<: *stand-in
     environment:
       CHARACTER: l
-    networks: [port-l]
+    networks: [seat-l]
 
   supplier-o:
     <<: *stand-in
     environment:
       CHARACTER: o
-    networks: [port-o]
+    networks: [seat-o]
 
   supplier-w:
     <<: *stand-in
     environment:
       CHARACTER: W
-    networks: [port-w]
+    networks: [seat-w]
 
   supplier-r:
     <<: *stand-in
     environment:
       CHARACTER: r
-    networks: [port-r]
+    networks: [seat-r]
 
   supplier-d:
     <<: *stand-in
     environment:
       CHARACTER: d
-    networks: [port-d]
+    networks: [seat-d]
 
   # Static files only. It shares no network with the machinery that makes them (ADR 0004).
   page:
@@ -154,19 +154,19 @@ networks:
     internal: true
   qa:
     internal: true
-  port-h:
+  seat-h:
     internal: true
-  port-e:
+  seat-e:
     internal: true
-  port-l:
+  seat-l:
     internal: true
-  port-o:
+  seat-o:
     internal: true
-  port-w:
+  seat-w:
     internal: true
-  port-r:
+  seat-r:
     internal: true
-  port-d:
+  seat-d:
     internal: true
   page:
 
@@ -175,8 +175,8 @@ volumes:
   site:
 
 configs:
-  ports:
-    file: ports.toml
+  suppliers:
+    file: suppliers.toml
 
 secrets:
   database_password:

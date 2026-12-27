@@ -35,7 +35,7 @@ mise run deploy-page   # upload the merged page to Cloudflare; ask the Owner fir
 
 - **Language:** use the glossary's main terms in code, tests, documents and commit messages. Add a missing term to CONTEXT.md before using it.
 - **Boundaries:** the Publisher, QA and each Supplier import only their own code and `contract`. When two of them need the same thing, it goes through the Contract or is written twice.
-- **Swapping a Supplier** changes `ports.toml` and nothing in the Publisher.
+- **Swapping a Supplier** changes `suppliers.toml` and nothing in the Publisher.
 - **ADRs are settled.** If work conflicts with one, say so and ask before going further.
 - **Secrets** live only in `secrets/`, which git ignores, or for production in the Owner's Keychain and a private folder on the server. This repo will be public, so everything committed is published. There is no `.env` file.
 - **Git:** work on a short-lived branch and merge through a pull request, which the Owner merges. Ask before each commit and each push.

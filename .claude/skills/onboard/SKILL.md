@@ -41,7 +41,7 @@ Ask the developer which of these they know: Python, web services, Postgres, Dock
 | 5. Page | `page/`, and the files that the Publisher gives to it |
 | 6. Test | What each group of tests proves, `harness.py`, and what no test covers |
 | 7. Contribute | Setup, branches, `mise` tasks, hooks, import boundaries, pull requests, and the hard rules in `CLAUDE.md` |
-| 8. Deploy | `compose.yaml`, the Dockerfiles, `ports.toml`, networks and secrets. Then what deployment to a server needs, and how much of it is built |
+| 8. Deploy | `compose.yaml`, the Dockerfiles, `suppliers.toml`, networks and secrets. Then what deployment to a server needs, and how much of it is built |
 
 In each lesson, give:
 
@@ -66,7 +66,7 @@ Give one assignment for each part, in this order. The examples fit the code as i
 | Page | Follow data from the Publisher to the Visitor | Show the number of failed Order Attempts in the Provenance Record. |
 | Boundaries | Use the checks to find a design error | Import `qa` in the Publisher. Predict which check fails, run it, explain the rule, then undo the change. |
 | Deploy | Run and operate the whole Corporation | Run `mise run up`. Submit and complete an Order for one Position, and find the new Letter on the page. Stop the database, and explain why the page still works. |
-| Final | Join all the parts without help | Build a new Supplier for one Character in its own folder under `suppliers/`. Fill its Port with it, with no change to the Publisher. `harness.py` starts only Stand-ins, so the developer must extend it too. |
+| Final | Join all the parts without help | Build a new Supplier for one Character in its own folder under `suppliers/`. Fill its Supplier Seat with it, with no change to the Publisher. `harness.py` starts only Stand-ins, so the developer must extend it too. |
 
 For each assignment, give:
 
