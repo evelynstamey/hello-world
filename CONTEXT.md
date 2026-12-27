@@ -47,7 +47,7 @@ _Supply chain_: Purchase specification
 _Avoid_: Interface, schema, API
 
 **Procurement Stats**:
-The recorded cost of making one Letter: tokens, money, time, Order Attempts and Supplier Rounds. The AI Gateway records tokens and money for each Order Attempt ID, and the Publisher counts Order Attempts and adds up the cost of those in one Order. The Supplier reports its own time and Supplier Rounds, so those two are claims, not independent measurements.
+The recorded cost of making one Letter, which leaves out the AI calls of QA and the Publisher: tokens, money, time, Order Attempts and Supplier Rounds. The AI Gateway records tokens and money for each Order Attempt ID, and the Publisher counts Order Attempts and adds up the cost of those in one Order. The Supplier reports its own time and Supplier Rounds, so those two are claims, not independent measurements.
 _Supply chain_: Landed cost
 _Avoid_: Metrics, usage
 
@@ -147,6 +147,10 @@ _Avoid_: Credential
 What Anthropic issues to allow AI calls. Only the AI Gateway holds one. The **production AI key** is on the server, and the **development AI key** is on the laptop.
 _Avoid_: API key, Claude token
 
+**Gateway key**:
+What a caller of the AI Gateway sends to show who it is. Each Supplier Seat that uses AI has its own, as do QA and the Publisher. It is made by the Corporation, not by Anthropic, and the AI Gateway accepts it in place of an AI key, which the caller never sees.
+_Avoid_: API key, caller token
+
 **Cloudflare API token**:
 What Cloudflare issues to allow uploads to Cloudflare Pages. `mise run deploy-page` uses it on the laptop, and the Publisher uses it on the server.
 _Avoid_: Cloudflare token, Cloudflare API key
@@ -160,7 +164,7 @@ The key pair on the laptop that signs the Owner in to the server, both to deploy
 _Avoid_: Deploy key
 
 **Database password**:
-What the Publisher uses to connect to Postgres. The laptop and the server each have their own.
+What a part of the Corporation uses to connect to Postgres. The Publisher and the AI Gateway each have their own, which differ between the laptop and the server.
 _Avoid_: Postgres key
 
 ## Design patterns
