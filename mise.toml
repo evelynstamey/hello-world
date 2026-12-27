@@ -59,9 +59,9 @@ depends = ["test-parts", "test-end-to-end"]
 run = "coverage combine --quiet .coverage-parts .coverage-end-to-end && coverage report"
 
 [tasks.test-parts]
-description = "Test the Publisher and QA alone"
+description = "Test the AI Gateway, Publisher and QA alone"
 env = { COVERAGE_FILE = ".coverage-parts" }
-run = "pytest -q --cov --cov-report= publisher/tests qa/tests"
+run = "pytest -q --cov --cov-report= gateway/tests publisher/tests qa/tests"
 
 [tasks.test-end-to-end]
 description = "Test every part and the page together"

@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 is built: `mise run deploy` puts the Corporation on a server and `mise run deploy-page` uploads the page to Cloudflare, each ending with a check of the live site ([production.md](production.md)). The Greeting is public, the daily schedule publishes a new one, and the server's speed limit and restart have been checked. Each container has a memory limit. Nothing from week 3 onward is built.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 is built: `mise run deploy` puts the Corporation on a server and `mise run deploy-page` uploads the page to Cloudflare, each ending with a check of the live site ([production.md](production.md)). The Greeting is public, the daily schedule publishes a new one, and the server's speed limit and restart have been checked. Each container has a memory limit. Week 3 has started: the AI Gateway is built and tested against a fake Anthropic ([gateway.md](gateway.md)), but nothing runs it or calls it yet. Nothing else from week 3 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -196,6 +196,7 @@ Weeks 1, 2 and 5 are the tightest. If scaffolding runs long, finish the Provenan
 contract/             shared message shapes, generated specification
 contract-tests/       tests any Supplier must pass
 publisher/            the LangGraph Publisher
+gateway/              the AI Gateway
 qa/                   checks on each Letter
 suppliers/stand-in/   one codebase, run seven times
 page/                 the React page

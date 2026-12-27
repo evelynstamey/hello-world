@@ -1,0 +1,9 @@
+[project]
+name = "gateway"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = ["fastapi>=0.168", "httpx>=0.29", "psycopg[binary]>=3.3", "uvicorn>=0.58"]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"

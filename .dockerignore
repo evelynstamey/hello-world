@@ -3,6 +3,7 @@
 !pyproject.toml
 !uv.lock
 !contract
+!gateway
 !publisher
 !qa
 !suppliers
