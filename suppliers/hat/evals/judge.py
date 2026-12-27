@@ -28,6 +28,16 @@ def main() -> None:
             if verdict != ("yes" if expected else "no"):
                 wrong[drawn] += 1
     print(f"Model: {judge.MODEL}")
+    yes, no = (
+        " and ".join(repr(c["letter"]) for c in cases["letters"] if c["is_w"] is is_w)
+        for is_w in (True, False)
+    )
+    print(
+        'Supplier: the hat draws a letter and asks AI "Is this the letter W?", and\n'
+        "  draws again until the answer is yes. The letter drawn is the Letter.\n"
+        f"Expected: yes for {yes}, no for {no}, so each is wrong 0 times.\n"
+        "  A wrong yes puts a wrong Letter on the page. A wrong no only costs a draw."
+    )
     for letter, total in asked.items():
         print(f"{letter!r}: wrong {wrong[letter]} times in {total}")
 
