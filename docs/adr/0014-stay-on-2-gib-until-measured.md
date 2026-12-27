@@ -64,6 +64,7 @@ With these in place, 2 GiB is not enough if Linux still stops a process because 
 | Container | Limit | Peak |
 | --- | --- | --- |
 | Each Stand-in | 128 MiB | 51 MiB |
+| The hat, added on 27 December 2026 | 256 MiB | 101 MiB, after one Letter from a fake AI |
 | QA | 256 MiB | 51 MiB |
 | Database | 512 MiB | 76 MiB |
 | Publisher | 512 MiB | 75 MiB, without the upload to Cloudflare |

@@ -77,6 +77,8 @@ def fake_answer(request) -> str:
     if "Wikipedia" in request.get("system", ""):
         # The first letter of the page, which shows that the page reached the AI call.
         return request["messages"][0]["content"][0]
+    if request["messages"][-1]["content"].startswith("Is this the letter"):
+        return "yes"  # so that the hat takes its first draw
     return "L"
 
 
@@ -111,10 +113,11 @@ def site(config, database_url, gateway, keys):
 def test_the_publisher_saves_what_each_order_attempt_cost(site, database_url):
     with psycopg.connect(database_url) as connection:
         rows = connection.execute(
-            "SELECT ai_calls, cost_usd FROM order_attempt_costs"
+            "SELECT ai_calls, cost_usd FROM order_attempt_costs ORDER BY ai_calls"
         ).fetchall()
-    # The Stand-ins use no AI. Each of the three "l" Letters took one AI call.
-    assert sorted(rows) == [(0, 0)] * 7 + [(1, Decimal("0.00015"))] * 3
+    # The Stand-ins use no AI. Each of the three "l" Letters took one AI call, and so did the
+    # hat's, whose fake judge says yes at once.
+    assert rows == [(0, 0)] * 6 + [(1, Decimal("0.00015"))] * 4
 
 
 @pytest.mark.parametrize("seat", ["l", "W"])
@@ -196,7 +199,7 @@ def test_a_visitor_opens_a_provenance_record(page_url):
         page.get_by_role("button", name="How the W was made").click()
         record = page.get_by_role("dialog", name="Provenance Record")
         expect(record).to_contain_text("Provenance Record: W")
-        expect(record).to_contain_text("Supplierstand-in")
+        expect(record).to_contain_text("Supplierhat")
         record.get_by_role("button", name="Close").click()
         expect(record).to_be_hidden()
         browser.close()

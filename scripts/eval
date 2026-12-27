@@ -1,8 +1,10 @@
 #!/bin/sh
-# `mise run eval <name>`: runs the evals of one Supplier, by hand, because they cost money.
+# Runs the eval of one Supplier: `mise run eval hat`. Each keeps its own in suppliers/<name>/evals.
 set -eu
-if [ ! -f "suppliers/${1:-}/evals/run.sh" ]; then
-  echo "Usage: mise run eval <name>, such as summarizer" >&2
+cd "$(dirname "$0")/.."
+if [ $# -ne 1 ] || [ ! -f "suppliers/$1/evals/run.sh" ]; then
+  echo "Usage: mise run eval <name>, where <name> is a Supplier with evals:" >&2
+  ls suppliers/*/evals/run.sh | cut -d / -f 2 >&2
   exit 2
 fi
 exec sh "suppliers/$1/evals/run.sh"

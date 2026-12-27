@@ -6,6 +6,7 @@ requires-python = "==3.13.*"
 members = [
     "contract",
     "gateway",
+    "hat",
     "hello-world-corporation",
     "publisher",
     "qa",
@@ -329,12 +330,28 @@ wheels = [
 ]
 
 [[package]]
+name = "hat"
+version = "0.1.0"
+source = { editable = "suppliers/hat" }
+dependencies = [
+    { name = "anthropic" },
+    { name = "contract", extra = ["serve"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anthropic" },
+    { name = "contract", extras = ["serve"], editable = "contract" },
+]
+
+[[package]]
 name = "hello-world-corporation"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "contract", extra = ["serve"] },
     { name = "gateway" },
+    { name = "hat" },
     { name = "publisher" },
     { name = "qa" },
     { name = "stand-in" },
@@ -358,6 +375,7 @@ dev = [
 requires-dist = [
     { name = "contract", extras = ["serve"], editable = "contract" },
     { name = "gateway", editable = "gateway" },
+    { name = "hat", editable = "suppliers/hat" },
     { name = "publisher", editable = "publisher" },
     { name = "qa", editable = "qa" },
     { name = "stand-in", editable = "suppliers/stand-in" },

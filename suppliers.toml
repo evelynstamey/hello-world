@@ -29,9 +29,10 @@ url = "http://supplier-o:8000"
 time_limit = 60
 
 [seats.W]
-supplier = "stand-in"
+supplier = "hat"
 url = "http://supplier-w:8000"
-time_limit = 60
+# Up to 100 AI calls, one after another.
+time_limit = 600
 
 [seats.r]
 supplier = "stand-in"
