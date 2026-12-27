@@ -44,6 +44,21 @@ With these in place, 2 GiB is not enough if Linux still stops a process because 
 
 2 GiB is enough for what runs now, with nothing being built. This is one reading, so it does not show the peak during a build or while the Publisher works.
 
+**27 December 2026**, the same way, after the deployment that added the AI Gateway, while the Publisher was not running:
+
+| What | Memory |
+| --- | --- |
+| Each of the seven Stand-ins | 35 to 40 MiB |
+| QA | 43 MiB |
+| Database | 35 MiB |
+| AI Gateway, without any AI call | 61 MiB |
+| All ten containers | 389 MiB |
+| The whole server: used, of 1.9 GiB | 869 MiB |
+| The whole server: available | 1.1 GiB |
+| Swap in use, of 2 GiB | 26 MiB |
+
+2 GiB is still enough. The AI Gateway uses 61 of its 256 MiB.
+
 **The limits, set on 26 December 2026.** Each container may also use as much swap as its limit. Peaks are from one Bulk Order on the laptop.
 
 | Container | Limit | Peak |
