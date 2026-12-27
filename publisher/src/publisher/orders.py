@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from datetime import timedelta
+from decimal import Decimal
 from typing import Literal
 from typing import Protocol
 from typing import TypedDict
@@ -39,6 +40,27 @@ class OrderAttempt(TypedDict):
     supplier: str
     outcome: Literal["approved", "rejected", "failed"]
     reason: str | None
+
+
+@dataclass(frozen=True)
+class Cost:
+    """What the AI Gateway says one Order Attempt spent on AI."""
+
+    ai_calls: int
+    input_tokens: int
+    cache_write_tokens: int
+    cache_read_tokens: int
+    output_tokens: int
+    cost_usd: Decimal
+
+
+def cost_may_still_grow(attempt: OrderAttempt) -> bool:
+    """Whether to ask what it cost again later.
+
+    The Supplier of a failed Order Attempt may still be waiting for an AI call, which the
+    AI Gateway records only when it is answered.
+    """
+    return attempt["outcome"] == "failed"
 
 
 @dataclass(frozen=True)
@@ -90,3 +112,6 @@ class Supplier(Protocol):
 
 
 Inspect = Callable[[str, object], Verdict]
+
+CostOf = Callable[[str], Cost]
+"""Asks what the Order Attempt with this ID cost."""

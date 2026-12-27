@@ -8,15 +8,20 @@ import sys
 import threading
 import tomllib
 from contextlib import contextmanager
+from decimal import Decimal
 from functools import partial
+from http.server import BaseHTTPRequestHandler
 from http.server import SimpleHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 
+import httpx
+import psycopg
 import pytest
 from playwright.sync_api import expect
 from playwright.sync_api import sync_playwright
 
 import harness
+from publisher.clients import HttpGateway
 
 
 @pytest.fixture(scope="module")
@@ -25,7 +30,8 @@ def config(tmp_path_factory, free_port):
     directory = tmp_path_factory.mktemp("corporation")
     text = (harness.ROOT / "suppliers.toml").read_text()
     settings = tomllib.loads(text)
-    for url in [settings["qa"], *(seat["url"] for seat in settings["seats"].values())]:
+    services = [settings["qa"], settings["gateway"]]
+    for url in [*services, *(seat["url"] for seat in settings["seats"].values())]:
         text = text.replace(url, f"http://127.0.0.1:{free_port()}")
     text = text.replace(settings["publish_to"], str(directory / "site"))
     path = directory / "suppliers.toml"
@@ -34,12 +40,60 @@ def config(tmp_path_factory, free_port):
         yield path
 
 
+class FakeAnthropic(BaseHTTPRequestHandler):
+    """Gives every AI call the same answer, so that no test spends money."""
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"]))
+        usage = {"input_tokens": 1000, "output_tokens": 100}
+        answer = json.dumps({"type": "message", "usage": usage}).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(answer)))
+        self.end_headers()
+        self.wfile.write(answer)
+
+
 @pytest.fixture(scope="module")
-def site(config, database_url):
+def gateway(config, database_url, tmp_path_factory):
+    """The AI Gateway, and the Gateway key files of the Publisher and the Seat for "l"."""
+    url = tomllib.loads(config.read_text())["gateway"]
+    secrets = tmp_path_factory.mktemp("secrets")
+    with ThreadingHTTPServer(("127.0.0.1", 0), FakeAnthropic) as anthropic:
+        threading.Thread(target=anthropic.serve_forever, daemon=True).start()
+        anthropic_url = f"http://127.0.0.1:{anthropic.server_port}"
+        with harness.gateway(url, database_url, secrets, anthropic_url) as keys:
+            yield url, *keys
+        anthropic.shutdown()
+
+
+@pytest.fixture(scope="module")
+def site(config, database_url, gateway):
     """What the Publisher ships for one Bulk Order."""
-    harness.publisher(config, database_url, "order")
-    harness.publisher(config, database_url, "work")
+    publisher_key = gateway[1]
+    harness.publisher(config, database_url, publisher_key, "order")
+    harness.publisher(config, database_url, publisher_key, "work")
     return config.parent / "site"
+
+
+def test_the_publisher_saves_what_each_order_attempt_cost(site, database_url):
+    with psycopg.connect(database_url) as connection:
+        rows = connection.execute(
+            "SELECT ai_calls, cost_usd FROM order_attempt_costs"
+        ).fetchall()
+    assert rows == [(0, 0)] * 10  # the Stand-ins use no AI
+
+
+def test_the_publisher_reads_the_cost_of_ai_calls_from_the_gateway(gateway):
+    url, publisher_key, seat_key = gateway
+    httpx.post(
+        f"{url}/v1/messages",
+        headers={"x-api-key": seat_key.read_text(), "order-attempt-id": "one-attempt"},
+        json={"model": "claude-haiku-5-5", "max_tokens": 100, "messages": []},
+    ).raise_for_status()
+    cost = HttpGateway(url, publisher_key.read_text())("one-attempt")
+    assert (cost.ai_calls, cost.input_tokens, cost.output_tokens) == (1, 1000, 100)
+    assert cost.cost_usd == Decimal("0.00015")
 
 
 class OpenToOtherSites(SimpleHTTPRequestHandler):

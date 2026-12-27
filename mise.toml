@@ -24,9 +24,15 @@ description = "Create the local secrets that are missing"
 run = """
 umask 077
 mkdir -p secrets
-if [ ! -e secrets/database_password ]; then
-  password=$(openssl rand -hex 32)
-  printf %s "$password" > secrets/database_password
+for name in database_password gateway_database_password gateway_key_publisher; do
+  if [ ! -e "secrets/$name" ]; then
+    value=$(openssl rand -hex 32)
+    printf %s "$value" > "secrets/$name"
+  fi
+done
+# So that `up` works with no AI. Put the development AI key in its place (docs/gateway.md).
+if [ ! -e secrets/ai_key ]; then
+  printf no-development-AI-key > secrets/ai_key
 fi
 """
 

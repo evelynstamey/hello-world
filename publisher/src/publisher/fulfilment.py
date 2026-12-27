@@ -101,6 +101,11 @@ class Fulfilment:
             ]
         return Settled(attempts, None)
 
+    def ended(self, order: Order) -> list[OrderAttempt]:
+        """The Order Attempts of an open Order that have ended."""
+        thread: RunnableConfig = {"configurable": {"thread_id": str(order.id)}}
+        return self._graph.get_state(thread).values.get("attempts", [])
+
     def forget(self, order: Order) -> None:
         self._checkpointer.delete_thread(str(order.id))
 

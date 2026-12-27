@@ -8,7 +8,9 @@ from datetime import timedelta
 
 from publisher.fulfilment import Fulfilment
 from publisher.ledger import Ledger
+from publisher.orders import CostOf
 from publisher.orders import Letter
+from publisher.orders import Order
 from publisher.orders import positions
 from publisher.orders import reason_to_close
 from publisher.site import Site
@@ -16,6 +18,7 @@ from publisher.site import Site
 log = logging.getLogger(__name__)
 
 _PUBLISH_AGAIN_AFTER = 60  # seconds
+_ASK_AGAIN_AFTER = 60  # seconds, after the AI Gateway fails to answer
 
 
 class Publisher:
@@ -27,6 +30,7 @@ class Publisher:
         ledger: Ledger,
         fulfilment: Fulfilment,
         site: Site,
+        cost_of: CostOf,
         order_age_limit: timedelta,
     ):
         self._positions = positions(greeting)
@@ -34,7 +38,9 @@ class Publisher:
         self._fulfilment = fulfilment
         self._site = site
         self._order_age_limit = order_age_limit
+        self._cost_of = cost_of
         self._publish_after = 0.0
+        self._ask_after = 0.0
 
     def submit(self, only: Collection[int] | None = None) -> None:
         """Submit a Bulk Order, or one Order for each Position in `only`."""
@@ -92,7 +98,25 @@ class Publisher:
                 self._fulfilment.forget(order)
                 letters = self._ledger.current_letters()
                 self._publish(letters)
-        return len(self._ledger.open_orders())
+        still_open = self._ledger.open_orders()
+        self._ask_costs(still_open)
+        return len(still_open)
+
+    def _ask_costs(self, open_orders: Sequence[Order]) -> None:
+        """Ask what the ended Order Attempts cost. A failure waits and stops no Order."""
+        for order in open_orders:
+            try:
+                self._ledger.note_ended(order, self._fulfilment.ended(order))
+            except Exception:
+                log.exception("Order %s has Order Attempts to price later", order.id)
+        if time.monotonic() < self._ask_after:
+            return
+        try:
+            for attempt_id in self._ledger.costs_due():
+                self._ledger.save_cost(attempt_id, self._cost_of(attempt_id))
+        except Exception:
+            log.warning("The costs will be asked again later", exc_info=True)
+            self._ask_after = time.monotonic() + _ASK_AGAIN_AFTER
 
     def _publish(self, letters: Sequence[Letter], now: bool = False) -> bool:
         """Returns whether it worked. A failure must not stop work on the Orders.

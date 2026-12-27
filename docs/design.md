@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 is built: `mise run deploy` puts the Corporation on a server and `mise run deploy-page` uploads the page to Cloudflare, each ending with a check of the live site ([production.md](production.md)). The Greeting is public, the daily schedule publishes a new one, and the server's speed limit and restart have been checked. Each container has a memory limit. Week 3 has started: the AI Gateway is built and tested against a fake Anthropic ([gateway.md](gateway.md)), but nothing runs it or calls it yet. Nothing else from week 3 onward is built.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 is built: `mise run deploy` puts the Corporation on a server and `mise run deploy-page` uploads the page to Cloudflare, each ending with a check of the live site ([production.md](production.md)). The Greeting is public, the daily schedule publishes a new one, and the server's speed limit and restart have been checked. Each container has a memory limit. Week 3 has started: the AI Gateway runs beside the other parts, and the Publisher asks it what each Order Attempt cost ([gateway.md](gateway.md)). It is tested against a fake Anthropic, no AI call has reached the real one, and it is not on the server yet. No Supplier or QA uses AI, and a Provenance Record does not show cost yet. Nothing else from week 3 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -219,10 +219,10 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 
 **Running locally**
 
-- Docker Compose runs the Publisher, seven Stand-ins, QA, Postgres and the page. The Stand-ins share one codebase, and a setting tells each container its Character.
+- Docker Compose runs the Publisher, seven Stand-ins, QA, the AI Gateway, Postgres and the page. The Stand-ins share one codebase, and a setting tells each container its Character.
 - `mise run up` builds the images, starts everything, submits a Bulk Order and waits until the Publisher has worked through it. The Published Greeting is then at `http://127.0.0.1:8080`, the only address open to the laptop. `mise run down` stops everything and keeps the database.
 - The Publisher is a command, not a server, so its container runs only while there is work. If one is already working, a second stops at once and leaves its Orders to the first ([ADR 0007](adr/0007-few-deep-modules-with-enforced-layers.md)).
-- Each Supplier Seat has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route.
+- Each Supplier Seat has its own network, shared only by its Supplier and the Publisher. QA and the database each share one with the Publisher too. None of these reaches the internet, so a Supplier that needs it, such as "l", must be given a route. The AI Gateway is on the database's network and has one of its own to the internet. It joins a Supplier Seat's network when that Supplier Seat starts to use AI.
 - `suppliers.toml` holds the addresses that containers use, and the Publisher reads it when it starts. To swap a Supplier, run the new one on the Supplier Seat's network in `compose.yaml` and change its entry in `suppliers.toml`.
 - The tests do not use Docker. `harness.py` runs the same QA and Suppliers as plain processes on free ports, which keeps the push check quick. The Compose setup itself is checked by running it.
 - The Contract works over web requests, using FastAPI and Pydantic. The shared package is the source, and an OpenAPI specification is generated from it. Contract tests use only web requests, so a Supplier need not use our package.
@@ -231,9 +231,9 @@ How the code inside each part is layered is in [ADR 0007](adr/0007-few-deep-modu
 **Secrets**
 
 - In production they come from the Owner's Keychain and stay in a private folder on the server ([ADR 0012](adr/0012-deploy-from-the-laptop-with-secrets-on-the-server.md)). The rest of this list is about running locally.
-- Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Week 1 has just the database password, which only Postgres and the Publisher receive.
-- `mise run setup` and `mise run up` create a random password if there is none, and never replace one. Postgres stores it when the database is first created, so a lost password means starting again with `docker compose down --volumes`, which deletes every Order and Letter.
-- From week 3, the development AI key is kept in `secrets/` too, and only the laptop's AI Gateway receives it.
+- Compose secrets, kept in a folder git ignores, and given only to the containers that need them. There is no `.env` file. Each goes only where it is used: the Publisher's Database password, the AI Gateway's Database password and the Publisher's Gateway key.
+- `mise run setup` and `mise run up` create each of these at random if there is none, and never replace one. Postgres stores the Publisher's password when the database is first created, so losing it means starting again with `docker compose down --volumes`, which deletes every Order and Letter. The AI Gateway's password is set again at each start.
+- The development AI key is kept in `secrets/` too, and only the laptop's AI Gateway receives it ([gateway.md](gateway.md#the-development-ai-key)).
 - Gitleaks scans each commit, and GitHub's push protection is turned on.
 
 **Checks**

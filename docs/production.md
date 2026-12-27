@@ -4,7 +4,7 @@ Three things reach production, each in its own way ([ADR 0013](adr/0013-deploy-t
 
 | What | How | When |
 | --- | --- | --- |
-| The server's code: the Publisher, QA, the Suppliers and `suppliers.toml` | `mise run deploy` | After merging a change to any of them |
+| The server's code: the Publisher, QA, the AI Gateway, the Suppliers and `suppliers.toml` | `mise run deploy` | After merging a change to any of them |
 | The page | `mise run deploy-page` | After merging a change in `page/` |
 | The Greeting's data | The Publisher uploads it while it runs `work` | When a Current Letter changes |
 
@@ -174,13 +174,37 @@ Expect:
 
   `ssh hello-world docker ps` then prints a row of column headings, starting with `CONTAINER ID`.
 
-- Three Keychain entries. Each command asks for the value, so it stays out of the shell's history. The database password must be generated (recommend creating with `openssl rand -hex 32`). The Cloudflare account ID can be grabbed from the `https://dash.cloudflare.com/` URL. The Cloudflare API token must be generated in the Cloudflare console.
+- Six Keychain entries. Each command asks for the value, so it stays out of the shell's history. Generate the two database passwords and the Gateway key, each separately, with `openssl rand -hex 32`. The AI key is the one for the production workspace ([Anthropic needs](#anthropic-needs)). The Cloudflare account ID can be grabbed from the `https://dash.cloudflare.com/` URL. The Cloudflare API token must be generated in the Cloudflare console.
 
   ```sh
   security add-generic-password -s hello-world -a database_password -w
+  ```
+
+  ```sh
+  security add-generic-password -s hello-world -a gateway_database_password -w
+  ```
+
+  ```sh
+  security add-generic-password -s hello-world -a gateway_key_publisher -w
+  ```
+
+  ```sh
+  security add-generic-password -s hello-world -a ai_key -w
+  ```
+
+  ```sh
   security add-generic-password -s hello-world -a cloudflare_account_id -w
+  ```
+
+  ```sh
   security add-generic-password -s hello-world -a cloudflare_api_token -w
   ```
+
+## Anthropic needs
+
+- Two workspaces in the Claude Console, not the default one: one for production, with a monthly spend limit of $10, and one for development, with $20 ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)).
+- One AI key in each, limited to that workspace and named after it. The production AI key goes in the Keychain, and the development AI key [on the laptop](gateway.md#the-development-ai-key).
+- Prepaid credits, at most $30 at a time, with automatic reload off.
 
 ## Cloudflare needs
 
@@ -206,6 +230,30 @@ The page cannot be deployed until there is a Greeting for it to show.
    If `work` says that another process is working, the timer got there first. Wait a few minutes.
 
 4. Run `mise run deploy-page`.
+
+## Adding the AI Gateway to a running server
+
+Do this once, for the first deployment that includes the AI Gateway. The server needs no changes by hand: the deployment makes the AI Gateway's database, and keeps the Orders and Letters.
+
+1. Merge the code. Only merged code can be deployed.
+2. In the Claude Console, check everything under [Anthropic needs](#anthropic-needs).
+3. On the laptop, add three of the [Keychain entries](#the-laptop-needs): `gateway_database_password`, `gateway_key_publisher` and `ai_key`. For each of the first two, run `openssl rand -hex 32 | pbcopy` and paste at the prompt. For `ai_key`, paste the **production** AI key, not the development one.
+4. Check that the Keychain has all three. This prints no secrets:
+
+   ```sh
+   for name in gateway_database_password gateway_key_publisher ai_key; do security find-generic-password -s hello-world -a "$name" >/dev/null && echo "$name is there"; done
+   ```
+
+5. Run `mise run deploy`.
+6. On the server, from the `hello-world` folder, check the containers:
+
+   ```sh
+   docker compose -f compose.yaml -f compose.production.yaml ps -a gateway gateway-database
+   ```
+
+   `gateway` is healthy, and `gateway-database` has exited with code 0. This does not show that the AI key works, because nothing on the server makes an AI call yet.
+
+7. Measure the server's memory again with `free -h` and `docker stats --no-stream`, and add the result to [ADR 0014](adr/0014-stay-on-2-gib-until-measured.md#measurements).
 
 ## The check of the live site
 
@@ -241,7 +289,7 @@ To change the time of the daily Bulk Order, change `hello-world-order.timer`, me
 
 ## After a reboot or a deployment
 
-The database, QA and the Suppliers start by themselves. Orders that were open wait at most five minutes, until the timer runs `work`. A deployment stops a Publisher that is still working, so that the next `work` runs the new code.
+The database, QA, the AI Gateway and the Suppliers start by themselves. Orders that were open wait at most five minutes, until the timer runs `work`. A deployment stops a Publisher that is still working, so that the next `work` runs the new code.
 
 This was checked on 26 December 2026 by shutting the server down and powering it on again. The database, QA and the Suppliers came back healthy, the speed limit and swap were on, both timers were scheduled and `work` ran by itself.
 
@@ -280,9 +328,23 @@ These steps use `doctl`, DigitalOcean's command-line tool, on the laptop. Never 
    doctl compute droplet-action power-on <droplet-id> --wait
    ```
 
+## Changing other secrets
+
+To change an AI key, a Gateway key or the AI Gateway's Database password, replace its Keychain entry with `security add-generic-password -U`, then run `mise run deploy`. The deployment replaces the AI Gateway, which reads them only when it starts.
+
+If an AI key might be stolen, disable it in the Claude Console first.
+
+## What AI has cost
+
+On the server, from the `hello-world` folder, this adds up what the AI Gateway recorded for each caller each day, in UTC:
+
+```sh
+docker compose -f compose.yaml -f compose.production.yaml exec database psql -U postgres -d gateway -c "SELECT (called_at AT TIME ZONE 'UTC')::date AS day, caller, count(*), sum(cost_usd) FROM ai_calls GROUP BY 1, 2 ORDER BY 1, 2"
+```
+
 ## Changing the database password
 
-Postgres keeps the password it was given when the database was first created, and ignores the file after that. Change it in both places. The Publisher cannot connect between steps 2 and 4, so start when it is not working, and not near the time of the daily Bulk Order. The timer's `work` fails until step 4 and then carries on.
+This is the Publisher's Database password, which is also the administrator's. Postgres keeps the password it was given when the database was first created, and ignores the file after that. Change it in both places. The Publisher cannot connect between steps 2 and 4, so start when it is not working, and not near the time of the daily Bulk Order. The timer's `work` fails until step 4 and then carries on.
 
 1. On the server, open a database prompt from the `hello-world` folder. It asks for no password, because the connection comes from inside the database's own container:
 
