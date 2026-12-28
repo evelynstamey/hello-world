@@ -59,6 +59,24 @@ With these in place, 2 GiB is not enough if Linux still stops a process because 
 
 2 GiB is still enough. The AI Gateway uses 61 of its 256 MiB.
 
+**28 December 2026, UTC**, the same way, after the summarizer and the hat were deployed and had made 11 AI calls between them, while the Publisher was not running. The AI Gateway had been restarted a few minutes before.
+
+| What | Memory |
+| --- | --- |
+| Each of the five Stand-ins | 44 to 49 MiB |
+| The summarizer | 110 MiB |
+| The hat | 114 MiB |
+| QA | 50 MiB |
+| Database | 19 MiB |
+| AI Gateway | 48 MiB |
+| l's relay to Wikipedia | 3 MiB |
+| All eleven containers | 611 MiB |
+| The whole server: used, of 1.9 GiB | 996 MiB |
+| The whole server: available | 971 MiB |
+| Swap in use, of 2 GiB | 106 MiB |
+
+2 GiB is still enough: Linux had stopped no process in any container for passing its limit. More swap is in use than before, and one reading does not show whether the server keeps using it.
+
 **The limits, set on 26 December 2026.** Each container may also use as much swap as its limit. Peaks are from one Bulk Order on the laptop.
 
 | Container | Limit | Peak |
