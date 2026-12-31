@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from xml.etree.ElementTree import Element
 from xml.etree.ElementTree import ParseError
 
@@ -18,15 +19,29 @@ SAFE_ELEMENTS = {
         "animate animateTransform animateMotion"
     ).split()
 }
+# Characters that one glyph alone does not tell apart. Case is ignored as well.
+LOOKALIKES = ({"l", "I", "|"}, {"o", "O", "0"})
 
 
-def inspect(character: str, delivery: object) -> Verdict:
-    """Judge anything a Supplier sent. Never raises: a malformed delivery is a rejection."""
-    reason = _fault(character, delivery)
+def inspect(character: str, delivery: object, read: Callable[[str], str]) -> Verdict:
+    """Judge anything a Supplier sent. A malformed delivery is a rejection.
+
+    `read` says what a safe drawing shows, and raises ValueError for one that cannot be
+    drawn. Anything else it raises is passed on, because then QA has no verdict to give.
+    """
+    reason = _fault(character, delivery, read)
     return Verdict(approved=reason is None, reason=reason)
 
 
-def _fault(character: str, raw: object) -> str | None:
+def reads_as(character: str, reading: str) -> bool:
+    accepted = {character, character.lower(), character.upper()}
+    for group in LOOKALIKES:
+        if character in group:
+            accepted |= group
+    return reading in accepted
+
+
+def _fault(character: str, raw: object, read: Callable[[str], str]) -> str | None:
     try:
         delivery = Delivery.model_validate(raw)
     except ValidationError as error:
@@ -35,7 +50,21 @@ def _fault(character: str, raw: object) -> str | None:
         return f"Breaks the Contract: {field}: {first['msg']}"
     if delivery.character != character:
         return f"Shows {delivery.character!r}, but {character!r} was ordered"
-    return _drawing_fault(delivery.drawing)
+    return _drawing_fault(delivery.drawing) or _reading_fault(
+        character, delivery.drawing, read
+    )
+
+
+def _reading_fault(
+    character: str, drawing: str, read: Callable[[str], str]
+) -> str | None:
+    try:
+        reading = read(drawing)
+    except ValueError as error:
+        return f"Drawing cannot be shown: {error}"
+    if reads_as(character, reading):
+        return None
+    return f"Reads as {reading[:20]!r}, not {character!r}"
 
 
 def _drawing_fault(drawing: str) -> str | None:

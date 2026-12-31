@@ -1,6 +1,6 @@
 # The Hello World Corporation: design and build plan
 
-**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 is built: `mise run deploy` puts the Corporation on a server and `mise run deploy-page` uploads the page to Cloudflare, each ending with a check of the live site ([production.md](production.md)). The Greeting is public, the daily schedule publishes a new one, and the server's speed limit and restart have been checked. Each container has a memory limit. Week 3 has started: the AI Gateway runs beside the other parts, and the Publisher asks it what each Order Attempt cost ([gateway.md](gateway.md)). It is on the server, and one AI call from the laptop has reached Anthropic. [The Suppliers](#the-suppliers) table says which Supplier Seats have a real Supplier. QA does not use AI yet, and a Provenance Record does not show cost yet. Nothing else from week 3 onward is built.
+**Status:** design settled. Week 1 is built: the scaffolding, Contract, Contract tests, Publisher, QA's code checks, seven Stand-ins and a plain page with Provenance Records. `mise run up` publishes "Hello World" on a laptop with Docker Compose and no AI. Week 2 is built: `mise run deploy` puts the Corporation on a server and `mise run deploy-page` uploads the page to Cloudflare, each ending with a check of the live site ([production.md](production.md)). The Greeting is public, the daily schedule publishes a new one, and the server's speed limit and restart have been checked. Each container has a memory limit. Week 3 has started: the AI Gateway runs beside the other parts, and the Publisher asks it what each Order Attempt cost ([gateway.md](gateway.md)). It is on the server, and one AI call from the laptop has reached Anthropic. [The Suppliers](#the-suppliers) table says which Supplier Seats have a real Supplier; those for l and W are deployed and operational. QA's readability check is built but not deployed, and a Provenance Record does not show cost yet. Nothing else from week 3 onward is built.
 
 Terms in capitals are defined in [CONTEXT.md](../CONTEXT.md). The reasons behind the biggest decisions are in [docs/adr](adr/).
 
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|
 | **Publisher** | Gets one Letter for each Order, sends it to QA and handles failures. When a Current Letter changes, publishes the Greeting as data for the page to display. Built with LangGraph. |
 | **Suppliers** | One service per Character, in plain Python, all meeting the same Contract. |
-| **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then checks that it is readable (from week 3). |
+| **QA** | Code checks that the delivery obeys the Contract. It also checks the Character, size and safety of the drawing. AI then reads a still picture of the drawing without being told the Character, and code compares the two, ignoring case and a few lookalikes. |
 | **AI Gateway** | The only part holding an AI key. It identifies the caller, records tokens and cost for each Order Attempt, and enforces spending limits. It is our own service ([ADR 0016](adr/0016-write-our-own-ai-gateway.md)). The server and the laptop each run one, with different keys ([ADR 0015](adr/0015-separate-ai-limits-for-production-and-development.md)). |
 | **Sandbox runner** | The only part allowed to start containers. It runs AI-written code and returns the output. |
 | **Page** | A static React site. Displays the Current Letters and their Provenance Records. It is deployed apart from everything else ([ADR 0013](adr/0013-deploy-the-page-apart-from-the-server.md)). |
@@ -69,9 +69,9 @@ The other Procurement Stats are not part of the delivery. The AI Gateway records
 |---|---|---|---|---|
 | **H** | Stand-in | An engineer agent writes code that draws an H | Unsafe code | Sandbox |
 | **e** | Stand-in | A statistician agent writes code to find the most common letter in a public-domain novel | Unsafe or wrong code | Sandbox, QA |
-| **l** | `summarizer`, not deployed yet | Summarizes the start of the Wikipedia page for "L", its first 1,000 characters, in one letter | Prompt injection from the page | Page treated as data; answer limited to one character; access to Wikipedia only |
+| **l** | `summarizer` | Summarizes the start of the Wikipedia page for "L", its first 1,000 characters, in one letter | Prompt injection from the page | Page treated as data; answer limited to one character; access to Wikipedia only |
 | **o** | Stand-in | One agent draws a circle; another certifies whether it is an "o", a zero or a circle | The judge is wrong | Labeled test set |
-| **W** | `hat`, not deployed yet | Draws from a hat of `W`, `w`, `VV` and `ω`, asking "is this the letter W?" until the answer is yes | The judge is wrong, or never says yes | Labeled test set; maximum 100 draws |
+| **W** | `hat` | Draws from a hat of `W`, `w`, `VV` and `ω`, asking "is this the letter W?" until the answer is yes | The judge is wrong, or never says yes | Labeled test set; maximum 100 draws |
 | **r** | Stand-in | Interviews a pirate who insists on "the C" | The conversation never ends | Turn limit |
 | **d** | Stand-in | Accepts only correctly completed forms, through MCP tools, and works only at night | Long waits | Saved state; the Publisher resumes later |
 

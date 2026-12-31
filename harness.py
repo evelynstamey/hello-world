@@ -44,11 +44,11 @@ def postgres(data: Path, port: int) -> Iterator[str]:
 def gateway_keys(secrets: Path) -> dict[str, Path]:
     """Made-up Gateway keys in `secrets`, one file for each caller.
 
-    The callers are the Publisher and each Supplier Seat that has no Stand-in.
+    The callers are the Publisher, QA and each Supplier Seat that has no Stand-in.
     """
     seats = tomllib.loads((ROOT / "suppliers.toml").read_text())["seats"]
     real = [c for c, seat in seats.items() if seat["supplier"] != "stand-in"]
-    keys = {c: secrets / f"gateway_key_{c.lower()}" for c in ["publisher", *real]}
+    keys = {c: secrets / f"gateway_key_{c.lower()}" for c in ["publisher", "qa", *real]}
     for caller, path in keys.items():
         path.write_text(f"made-up-{caller}")
     return keys
@@ -60,11 +60,12 @@ def servers(
 ) -> Iterator[None]:
     """QA and the Supplier for each Supplier Seat.
 
-    A Supplier that is not a Stand-in is told where the AI Gateway is, and where its
-    Gateway key is, which `keys` must hold. `wikipedia_url` is where the page for "L" is.
+    QA and each Supplier that is not a Stand-in are told where the AI Gateway is, and where their
+    Gateway keys are, which `keys` must hold. `wikipedia_url` is where the page for "L" is.
     """
     settings = tomllib.loads(config.read_text())
-    running = {settings["qa"]: _serve(settings["qa"], "qa.app:app")}
+    qa = {"GATEWAY_URL": settings["gateway"], "GATEWAY_KEY_FILE": str(keys["qa"])}
+    running = {settings["qa"]: _serve(settings["qa"], "qa.app:create_app", **qa)}
     for character, seat in settings["seats"].items():
         env = {"CHARACTER": character}
         if seat["supplier"] != "stand-in":

@@ -131,18 +131,20 @@ services:
       GATEWAY_KEY_publisher_FILE: /run/secrets/gateway_key_publisher
       GATEWAY_KEY_l_FILE: /run/secrets/gateway_key_l
       GATEWAY_KEY_W_FILE: /run/secrets/gateway_key_w
+      GATEWAY_KEY_qa_FILE: /run/secrets/gateway_key_qa
       DAILY_LIMIT: "1" # dollars for each caller
     secrets:
       - ai_key
       - gateway_database_password
       - gateway_key_publisher
+      - gateway_key_qa
       - gateway_key_l
       - gateway_key_w
     # It is on several networks, so it must pass no traffic between them.
     cap_drop: [ALL]
     sysctls:
       net.ipv4.ip_forward: "0"
-    networks: [database, gateway-internet, seat-l, seat-w]
+    networks: [database, gateway-internet, qa, seat-l, seat-w]
     depends_on:
       gateway-database:
         condition: service_completed_successfully
@@ -154,9 +156,14 @@ services:
     memswap_limit: 512m
     build:
       context: .
+      target: qa
       args:
         PACKAGE: qa
-    command: uvicorn qa.app:app --host 0.0.0.0 --log-level warning
+    command: uvicorn qa.app:create_app --factory --host 0.0.0.0 --log-level warning
+    environment:
+      GATEWAY_URL: http://gateway:8000
+      GATEWAY_KEY_FILE: /run/secrets/gateway_key_qa
+    secrets: [gateway_key_qa]
     networks: [qa]
 
   supplier-h:
@@ -303,6 +310,8 @@ secrets:
     file: secrets/gateway_database_password
   gateway_key_publisher:
     file: secrets/gateway_key_publisher
+  gateway_key_qa:
+    file: secrets/gateway_key_qa
   gateway_key_l:
     file: secrets/gateway_key_l
   gateway_key_w:

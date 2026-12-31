@@ -32,5 +32,11 @@ COPY --from=wrangler /usr/local/bin/node /usr/local/bin/
 COPY --from=wrangler /wrangler /wrangler
 ENV PATH="/wrangler/node_modules/.bin:$PATH"
 
+# QA draws each Letter to look at it, and the Python image has no fonts.
+FROM package AS qa
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+USER app
+
 # The default, so it must stay last.
 FROM package
