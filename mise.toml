@@ -28,6 +28,7 @@ for name in \
   database_password \
   gateway_database_password \
   gateway_key_publisher \
+  gateway_key_qa \
   gateway_key_l \
   gateway_key_w \
 ; do

@@ -59,6 +59,8 @@ secrets:
     file: ../hello-world-secrets/gateway_database_password
   gateway_key_publisher:
     file: ../hello-world-secrets/gateway_key_publisher
+  gateway_key_qa:
+    file: ../hello-world-secrets/gateway_key_qa
   gateway_key_l:
     file: ../hello-world-secrets/gateway_key_l
   gateway_key_w:

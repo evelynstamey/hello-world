@@ -2,7 +2,14 @@
 name = "qa"
 version = "0.1.0"
 requires-python = "==3.13.*"
-dependencies = ["contract", "defusedxml>=0.7", "fastapi>=0.168", "uvicorn>=0.58"]
+dependencies = [
+    "anthropic>=0.50",
+    "contract",
+    "defusedxml>=0.7",
+    "fastapi>=0.168",
+    "resvg-py>=0.6",
+    "uvicorn>=0.58",
+]
 
 [tool.uv.sources]
 contract = { workspace = true }

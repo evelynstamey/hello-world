@@ -1,10 +1,15 @@
 #!/bin/sh
-# Runs the eval of one Supplier: `mise run eval hat`. Each keeps its own in suppliers/<name>/evals.
+# Runs one eval: `mise run eval hat`. A Supplier keeps its own in suppliers/<name>/evals, and
+# QA in qa/evals.
 set -eu
 cd "$(dirname "$0")/.."
-if [ $# -ne 1 ] || [ ! -f "suppliers/$1/evals/run.sh" ]; then
-  echo "Usage: mise run eval <name>, where <name> is a Supplier with evals:" >&2
+folder="suppliers/${1-}"
+if [ "${1-}" = qa ]; then
+  folder=qa
+fi
+if [ $# -ne 1 ] || [ ! -f "$folder/evals/run.sh" ]; then
+  echo "Usage: mise run eval <name>, where <name> is qa or a Supplier with evals:" >&2
   ls suppliers/*/evals/run.sh | cut -d / -f 2 >&2
   exit 2
 fi
-exec sh "suppliers/$1/evals/run.sh"
+exec sh "$folder/evals/run.sh"

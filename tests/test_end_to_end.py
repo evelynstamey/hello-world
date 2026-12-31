@@ -7,6 +7,7 @@ A Supplier that uses AI has a `tests/fake_ai.py` in its folder, which holds:
 - `AI_CALLS_PER_LETTER`: how many AI calls one Letter takes with those answers.
 """
 
+import base64
 import importlib.util
 import json
 import os
@@ -23,13 +24,17 @@ from http.server import SimpleHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 
 import anthropic
+import hat
 import psycopg
 import pytest
+import stand_in
+import summarizer
 from playwright.sync_api import expect
 from playwright.sync_api import sync_playwright
 
 import harness
 from publisher.clients import HttpGateway
+from qa.rendering import render
 
 
 @pytest.fixture(scope="module")
@@ -101,8 +106,33 @@ FAKE_AIS = {
 }
 
 
+def drawings():
+    """Each drawing that a Supplier can make in these tests, and the Character ordered."""
+    for character, seat in SETTINGS["seats"].items():
+        match seat["supplier"]:
+            case "stand-in":
+                yield stand_in.draw(character), character
+            case "hat":
+                # QA's judgment is not tested here, so every draw passes.
+                for letter in hat.HAT:
+                    yield hat.picture(letter), character
+            case "summarizer":
+                for cover in summarizer.COVERS:
+                    yield summarizer.draw(character, cover), character
+
+
+# What the fake Anthropic reads in each picture that QA sends it.
+READINGS = {
+    base64.b64encode(render(drawing)).decode(): character
+    for drawing, character in drawings()
+}
+
+
 def fake_answer(request) -> str:
     """What the fake Anthropic says to `request`."""
+    content = request["messages"][-1]["content"]
+    if isinstance(content, list):  # QA's picture
+        return READINGS[content[0]["source"]["data"]]
     answers = [fake.answer(request) for fake in FAKE_AIS.values()]
     answers = [answer for answer in answers if answer is not None]
     assert len(answers) <= 1, f"More than one Supplier claims {request}"

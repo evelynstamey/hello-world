@@ -63,7 +63,7 @@ Anthropic's other errors, such as a rate limit or an overload, reach the caller 
 
 ## Who has a Gateway key
 
-The Publisher, because it asks what Order Attempts cost, and each Supplier Seat that uses AI ([the Suppliers table](design.md#the-suppliers) says which Seats have a real Supplier). QA and each other Supplier Seat get one when they start to use AI. A Stand-in is given none. To give a caller one:
+The Publisher, because it asks what Order Attempts cost, QA, and each Supplier Seat that uses AI ([the Suppliers table](design.md#the-suppliers) says which Seats have a real Supplier). Each other Supplier Seat gets one when it starts to use AI. A Stand-in is given none. To give a caller one:
 
 1. Add the secret in `mise.toml`, `compose.yaml`, `compose.production.yaml` and `scripts/deploy`, and its Keychain entry in [production.md](production.md#the-laptop-needs).
 2. Give the AI Gateway `GATEWAY_KEY_<caller>_FILE` in `compose.yaml`.

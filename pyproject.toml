@@ -141,4 +141,4 @@ layers = [
 name = "Business rules touch no infrastructure"
 type = "forbidden"
 source_modules = ["gateway.calls", "publisher.orders", "qa.inspection"]
-forbidden_modules = ["fastapi", "httpx", "langgraph", "psycopg"]
+forbidden_modules = ["anthropic", "fastapi", "httpx", "langgraph", "psycopg", "resvg_py"]

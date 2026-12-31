@@ -16,6 +16,7 @@ require_merged_code
 database_password=$(read_secret database_password)
 gateway_database_password=$(read_secret gateway_database_password)
 gateway_key_publisher=$(read_secret gateway_key_publisher)
+gateway_key_qa=$(read_secret gateway_key_qa)
 gateway_key_l=$(read_secret gateway_key_l)
 gateway_key_w=$(read_secret gateway_key_w)
 ai_key=$(read_secret ai_key) # the production AI key
@@ -42,6 +43,7 @@ ssh "$server" "mkdir -p $secrets && chmod 700 $secrets"
 send_secret database_password "$database_password"
 send_secret gateway_database_password "$gateway_database_password"
 send_secret gateway_key_publisher "$gateway_key_publisher"
+send_secret gateway_key_qa "$gateway_key_qa"
 send_secret gateway_key_l "$gateway_key_l"
 send_secret gateway_key_w "$gateway_key_w"
 send_secret ai_key "$ai_key"
